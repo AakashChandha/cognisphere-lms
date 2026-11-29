@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, ChevronLeft, ChevronRight, FileWarning, Loader2, Pause, Play } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, FileWarning, Loader2, Maximize, Minimize, Pause, Play } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import {
   SlideNarrator,
   type SlideNarration,
 } from "@/components/shared/pptx-narration";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import { sanitizePptx } from "@/components/shared/pptx-sanitize";
 import { fetchPreviewBytes, getFileStreamUrl, studentFilesApi } from "@/lib/api/course-files.api";
 import { getFilePreviewKind } from "@/lib/utils/file-preview";
@@ -337,7 +338,9 @@ const DEFAULT_SLIDE_RATIO = 9 / 16;
  * width is reduced so the whole slide still fits.
  */
 function computePptxSize(width: number, availableHeight: number, viewportHeight: number, ratio: number) {
-  let maxHeight = Math.max(PPTX_MIN_HEIGHT, Math.floor(viewportHeight * 0.75));
+  // On a normal page the slide leaves room for the rest of it; full screen has nothing else to show.
+  const share = document.fullscreenElement ? 1 : 0.75;
+  let maxHeight = Math.max(PPTX_MIN_HEIGHT, Math.floor(viewportHeight * share));
   if (availableHeight > 40) maxHeight = Math.max(PPTX_MIN_HEIGHT, Math.min(maxHeight, Math.floor(availableHeight)));
   const naturalHeight = Math.max(PPTX_MIN_HEIGHT, Math.floor(width * ratio));
   const height = Math.min(maxHeight, naturalHeight);
@@ -385,6 +388,8 @@ function PptxPreviewPane({
   /** Fired once the deck's final slide is on screen (however it was reached). */
   onReachedLastSlide?: () => void;
 }) {
+  const { ref: fullscreenRef, isActive: isFullscreen, isSupported: canFullscreen, toggle: toggleFullscreen } =
+    useFullscreen<HTMLDivElement>();
   const frameRef = React.useRef<HTMLDivElement>(null);
   const hostRef = React.useRef<HTMLDivElement>(null);
   const previewerRef = React.useRef<PptxPreviewer | null>(null);
@@ -807,7 +812,7 @@ function PptxPreviewPane({
   if (error) return <PreviewMessage message={error} />;
 
   return (
-    <div className="flex h-full flex-col">
+    <div ref={fullscreenRef} className="flex h-full flex-col bg-background">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background px-3 py-2">
         {speechSupported ? (
           <>
@@ -837,6 +842,13 @@ function PptxPreviewPane({
         ) : (
           <p className="text-sm text-muted-foreground">Narration is not supported in this browser</p>
         )}
+
+        {canFullscreen ? (
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={toggleFullscreen}>
+            {isFullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+            {isFullscreen ? "Exit full screen" : "Full screen"}
+          </Button>
+        ) : null}
       </div>
 
       {/* The frame only supplies width (and height when an ancestor fixes it);
@@ -848,7 +860,7 @@ function PptxPreviewPane({
             <Loader2 className="size-6 animate-spin text-muted-foreground" />
           </div>
         ) : null}
-        <div ref={hostRef} className="w-full" style={{ height: PPTX_MIN_HEIGHT }} />
+        <div ref={hostRef} className="w-full [&>div]:mx-auto" style={{ height: PPTX_MIN_HEIGHT }} />
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-border bg-background px-3 py-2">
