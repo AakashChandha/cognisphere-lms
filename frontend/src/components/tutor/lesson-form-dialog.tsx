@@ -32,6 +32,7 @@ import type { Lesson } from "@/types/lesson";
 const lessonSchema = z.object({
   title: z.string().trim().min(1, "Give the lesson a title").max(160, "Keep the title under 160 characters"),
   content: z.string(),
+  estimatedMinutes: z.number().int("Use whole minutes").min(1, "Use at least 1 minute").nullable(),
 });
 
 export type LessonFormValues = z.infer<typeof lessonSchema>;
@@ -56,12 +57,16 @@ Write a paragraph of notes here.
 export function LessonFormDialog({ open, onOpenChange, lesson, isSubmitting, readOnly = false, onSubmit }: LessonFormDialogProps) {
   const form = useForm<LessonFormValues>({
     resolver: zodResolver(lessonSchema),
-    defaultValues: { title: "", content: "" },
+    defaultValues: { title: "", content: "", estimatedMinutes: null },
   });
 
   React.useEffect(() => {
     if (open) {
-      form.reset({ title: lesson?.title ?? "", content: lesson?.content ?? "" });
+      form.reset({
+        title: lesson?.title ?? "",
+        content: lesson?.content ?? "",
+        estimatedMinutes: lesson?.estimatedMinutes ?? null,
+      });
     }
   }, [open, lesson, form]);
 
@@ -92,6 +97,31 @@ export function LessonFormDialog({ open, onOpenChange, lesson, isSubmitting, rea
                     <FormControl>
                       <Input placeholder="e.g. Why manage health and safety?" autoFocus={!readOnly} disabled={readOnly} {...field} />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="estimatedMinutes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estimated duration (minutes)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={1}
+                        disabled={readOnly}
+                        value={field.value ?? ""}
+                        onChange={(event) =>
+                          field.onChange(event.target.value === "" ? null : event.target.valueAsNumber)
+                        }
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Notes alone read in about {Math.ceil(content.split(/\s+/).filter(Boolean).length / 115)} min; add
+                      video runtime and activities.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

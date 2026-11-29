@@ -14,6 +14,7 @@ export class UserResponseDto {
   @ApiProperty() isActive: boolean;
   @ApiProperty({ description: 'True until the user replaces an admin-issued temporary password' })
   mustChangePassword: boolean;
+  @ApiProperty() needsSignature: boolean;
   @ApiProperty({ enum: AppRole, isArray: true }) roles: AppRole[];
   @ApiProperty() createdAt: Date;
 }

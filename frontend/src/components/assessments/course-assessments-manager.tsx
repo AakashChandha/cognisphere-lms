@@ -40,6 +40,7 @@ import {
 import { assessmentsApiFor } from "@/lib/api/assessments.api";
 import { pluralize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
+import { tutorLessonsApi } from "@/lib/api/lessons.api";
 import { ApiError } from "@/types/api";
 import type {
   AssessmentDetail,
@@ -66,6 +67,16 @@ function toPayloadLimit(value: AssessmentFormValues["timeLimitMinutes"]): number
   return typeof value === "number" ? value : null;
 }
 
+function toGatePayload(values: AssessmentFormValues) {
+  const isPlaced = values.placement !== "FINAL" && values.placement !== "POST_COURSE";
+  return {
+    lessonId: isPlaced ? values.placement : null,
+    dueDaysAfterCompletion: values.placement === "POST_COURSE" ? values.dueDays : null,
+    isMandatory: values.isMandatory,
+    secureMode: values.secureMode,
+  };
+}
+
 /** Everything a tutor or admin does with one course's assessments. */
 export function CourseAssessmentsManager({ courseId, role, readOnly = false }: CourseAssessmentsManagerProps) {
   const api = assessmentsApiFor(role);
@@ -86,6 +97,13 @@ export function CourseAssessmentsManager({ courseId, role, readOnly = false }: C
 
   const assessments = data?.items ?? [];
 
+  // Both roles may read through the tutor route; the admin is allowed everywhere a tutor is.
+  const lessonsQuery = useQuery({
+    queryKey: [role, "courses", courseId, "lessons"],
+    queryFn: () => tutorLessonsApi.listForCourse(courseId),
+  });
+  const lessons = lessonsQuery.data ?? [];
+
   const invalidate = React.useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: listKey });
     void queryClient.invalidateQueries({ queryKey: [role, "courses", courseId] });
@@ -99,6 +117,7 @@ export function CourseAssessmentsManager({ courseId, role, readOnly = false }: C
         instructions: values.instructions,
         passPercent: values.passPercent,
         timeLimitMinutes: toPayloadLimit(values.timeLimitMinutes),
+        ...toGatePayload(values),
       }),
     onSuccess: (assessment) => {
       toast.success(`"${assessment.title}" created`);
@@ -117,6 +136,7 @@ export function CourseAssessmentsManager({ courseId, role, readOnly = false }: C
         instructions: values.instructions,
         passPercent: values.passPercent,
         timeLimitMinutes: toPayloadLimit(values.timeLimitMinutes),
+        ...toGatePayload(values),
       }),
     onSuccess: (assessment) => {
       toast.success(`"${assessment.title}" saved`);
@@ -255,6 +275,13 @@ export function CourseAssessmentsManager({ courseId, role, readOnly = false }: C
                         {assessment.timeLimitMinutes ? ` · ${assessment.timeLimitMinutes} min` : " · No time limit"}
                         {" · "}
                         {pluralize(assessment.attemptCount, "attempt")}
+                        {" · "}
+                        {assessment.stage === "LESSON"
+                          ? `After ${lessons.find((l) => l.id === assessment.lessonId)?.title ?? "a lesson"}`
+                          : assessment.stage === "FINAL"
+                            ? "Final exam"
+                            : `Post-course, ${assessment.dueDaysAfterCompletion} days`}
+                        {assessment.isMandatory ? " · Mandatory" : " · Optional"}
                       </span>
                     </span>
                   </button>
@@ -329,6 +356,7 @@ export function CourseAssessmentsManager({ courseId, role, readOnly = false }: C
       )}
 
       <AssessmentFormDialog
+        lessons={lessons}
         open={formState.open}
         onOpenChange={(open) => setFormState((state) => ({ ...state, open }))}
         assessment={formState.assessment}

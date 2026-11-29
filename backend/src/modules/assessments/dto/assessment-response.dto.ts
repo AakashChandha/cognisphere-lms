@@ -1,3 +1,4 @@
+import { AssessmentStage } from '../../progress/progress.rules';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AssessmentStatus, AssessmentType } from '@prisma/client';
 
@@ -27,6 +28,11 @@ export class AssessmentFileDto {
 }
 
 export class AssessmentSummaryDto {
+  @ApiProperty({ nullable: true }) lessonId: string | null;
+  @ApiProperty({ enum: ['LESSON', 'FINAL', 'POST_COURSE'] }) stage: AssessmentStage;
+  @ApiProperty() isMandatory: boolean;
+  @ApiProperty() secureMode: boolean;
+  @ApiProperty({ nullable: true }) dueDaysAfterCompletion: number | null;
   @ApiProperty() id: string;
   @ApiProperty() courseId: string;
   @ApiProperty() courseTitle: string;

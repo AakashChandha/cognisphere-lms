@@ -15,11 +15,20 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { QueryUserDto } from './dto/query-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 
-type UserWithRoles = User & { userRoles: { role: { name: AppRole } }[] };
+type UserWithRoles = User & {
+  userRoles: { role: { name: AppRole } }[];
+  signature: { userId: string } | null;
+};
 
 const USER_WITH_ROLES_INCLUDE = {
+  signature: { select: { userId: true } },
   userRoles: { include: { role: true } },
 } satisfies Prisma.UserInclude;
+
+/** Tutors and admins must sign before using the app: certificates print their signature. */
+export function needsSignature(user: UserWithRoles): boolean {
+  return !user.signature && user.userRoles.some((ur) => ur.role.name !== AppRole.STUDENT);
+}
 
 /**
  * Owns persistence and lifecycle for the `User` aggregate (identity, roles,
@@ -210,6 +219,7 @@ export class UsersService {
       avatarUrl: user.avatarUrl,
       isActive: user.isActive,
       mustChangePassword: user.mustChangePassword,
+      needsSignature: needsSignature(user),
       roles: user.userRoles.map((ur) => ur.role.name),
       createdAt: user.createdAt,
     };

@@ -16,6 +16,7 @@ import { formatFileSize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { FileStreamUrl } from "@/types/course-file";
 import type { AssessmentFileRef } from "@/types/assessment";
+import { isWordFile } from "@/lib/api/assessments.api";
 import { ApiError } from "@/types/api";
 
 interface AssessmentFilePaneProps {
@@ -30,7 +31,7 @@ interface AssessmentFilePaneProps {
  * View-only PDF pane for question papers and submissions. Mirrors the
  * course-file preview: a signed, same-origin URL in an `<iframe>` with the
  * built-in toolbar hidden, so there is no download or print affordance.
- * Papers and submissions are PDF-only by contract, so no other kind is handled.
+ * Word files are the exception: they are downloaded.
  */
 export function AssessmentFilePane({ file, queryKey, loadStreamUrl, className }: AssessmentFilePaneProps) {
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -65,6 +66,17 @@ export function AssessmentFilePane({ file, queryKey, loadStreamUrl, className }:
     );
   }
 
+  // A browser cannot show Word files, so these are handed over as a download.
+  if (isWordFile(file.originalName)) {
+    return (
+      <div className={cn("flex h-full min-h-40 items-center justify-center p-6", className)}>
+        <Button nativeButton={false} render={<a href={data.url} download={file.originalName} />}>
+          Download {file.originalName}
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <iframe
       title={file.originalName}
@@ -94,7 +106,7 @@ export function AssessmentFileViewerDialog({
         <DialogHeader className="pr-8">
           <DialogTitle className="truncate">{file.originalName}</DialogTitle>
           <DialogDescription>
-            {description ?? `PDF · ${formatFileSize(file.sizeBytes)} · view only, no download`}
+            {description ?? formatFileSize(file.sizeBytes)}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-muted/30">

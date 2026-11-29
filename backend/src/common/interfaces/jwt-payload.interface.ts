@@ -20,4 +20,5 @@ export interface AuthenticatedUser {
   lastName: string;
   roles: AppRole[];
   mustChangePassword: boolean;
+  needsSignature: boolean;
 }

@@ -13,7 +13,7 @@ import type { AttemptDetail, AttemptSubmissionFile } from "@/types/assessment";
 
 export type AttemptViewer = "student" | "tutor" | "master";
 
-/** Score, pass/fail, per-question review, tutor feedback and the uploaded PDFs. */
+/** Score, pass/fail, per-question review, tutor feedback and the uploaded files. */
 export function AttemptResultView({
   attempt,
   viewer,
@@ -201,7 +201,7 @@ function SubmissionsSection({ attempt, viewer }: { attempt: AttemptDetail; viewe
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{submission.originalName}</p>
               <p className="text-xs text-muted-foreground">
-                PDF · {formatFileSize(submission.sizeBytes)} · uploaded {formatDateTime(submission.createdAt)}
+                {formatFileSize(submission.sizeBytes)} · uploaded {formatDateTime(submission.createdAt)}
               </p>
             </div>
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => setOpenFile(submission)}>

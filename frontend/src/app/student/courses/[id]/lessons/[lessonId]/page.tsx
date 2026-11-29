@@ -16,6 +16,8 @@ import { ErrorState } from "@/components/shared/error-state";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilePreviewPane } from "@/components/shared/file-preview-pane";
 import { FileTypeIcon } from "@/components/shared/file-type-icon";
+import { StudentCourseAssessments } from "@/components/assessments/student-course-assessments";
+import { useStudyHeartbeat } from "@/hooks/use-study-heartbeat";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { PageBreadcrumb } from "@/components/shared/page-breadcrumb";
 import { studentCoursesApi } from "@/lib/api/courses.api";
@@ -78,6 +80,8 @@ export default function StudentLessonViewerPage() {
       toast.error(error instanceof ApiError ? error.message : "Couldn't save your progress. Please try again."),
   });
 
+  useStudyHeartbeat(params.lessonId, lessonQuery.isSuccess);
+
   if (lessonQuery.isLoading) return <FullPageSpinner />;
 
   // The server refuses a locked lesson even if the URL is typed by hand.
@@ -94,7 +98,7 @@ export default function StudentLessonViewerPage() {
         <EmptyState
           icon={Lock}
           title="This lesson is locked"
-          description={LOCKED_HINT}
+          description={lessonQuery.error.message}
           action={
             <Button nativeButton={false} render={<Link href={`/student/courses/${courseId}`} />}>
               <ArrowLeft className="size-4" />
@@ -250,6 +254,9 @@ export default function StudentLessonViewerPage() {
 
           {hasContent ? (
             <section>
+              {lesson.estimatedMinutes ? (
+                <p className="mb-2 text-sm text-muted-foreground">About {lesson.estimatedMinutes} min</p>
+              ) : null}
               <MarkdownContent content={lesson.content} className="prose-lg" />
             </section>
           ) : !selectedFile && !filesQuery.isLoading ? (
@@ -260,6 +267,8 @@ export default function StudentLessonViewerPage() {
               </p>
             </section>
           ) : null}
+
+          <StudentCourseAssessments courseId={courseId} lessonId={lesson.id} />
 
           <footer className="space-y-4 border-t border-border pt-6">
             <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -289,7 +298,17 @@ export default function StudentLessonViewerPage() {
                     onClick={() =>
                       completeMutation.mutate(
                         { lessonId: lesson.id, completed: true },
-                        { onSuccess: () => router.push(`/student/courses/${courseId}/lessons/${next.id}`) },
+                        {
+                          onSuccess: async () => {
+                            // A required quiz on this lesson can keep the next one shut.
+                            const fresh = await studentLessonsApi.listForCourse(courseId);
+                            if (fresh.find((item) => item.id === next.id)?.isLocked) {
+                              toast.info("Pass the required quiz to unlock the next lesson.");
+                            } else {
+                              router.push(`/student/courses/${courseId}/lessons/${next.id}`);
+                            }
+                          },
+                        },
                       )
                     }
                   >
@@ -332,7 +351,7 @@ export default function StudentLessonViewerPage() {
                         <span className="truncate">Next: {next.title}</span>
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Finish this lesson to unlock the next one.</TooltipContent>
+                    <TooltipContent>Finish this lesson and its required quiz to unlock the next one.</TooltipContent>
                   </Tooltip>
                 ) : (
                   <Button

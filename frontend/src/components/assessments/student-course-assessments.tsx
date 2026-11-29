@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList, Clock, Play, RotateCcw } from "lucide-react";
+import { ClipboardList, Clock, Lock, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -17,18 +18,18 @@ import { pluralize } from "@/lib/utils/format";
 import type { StudentAssessmentSummary } from "@/types/assessment";
 
 /**
- * The student's view of one course's assessments: where they stand and what to
- * do next. This is the only place a student reaches an assessment from, so it
- * carries its own heading, and it is never gated on course progress — an
- * assessment can be attempted whenever the tutor has published it.
+ * The student's view of assessments. With a `lessonId` it lists just that
+ * lesson's quizzes inline; without one, the final and post-course assessments.
  */
-export function StudentCourseAssessments({ courseId }: { courseId: string }) {
+export function StudentCourseAssessments({ courseId, lessonId }: { courseId: string; lessonId?: string }) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["student", "courses", courseId, "assessments"],
     queryFn: () => studentAssessmentsApi.listForCourse(courseId),
   });
 
-  const assessments = data ?? [];
+  const assessments = (data ?? []).filter((a) => a.lessonId === (lessonId ?? null));
+  // Inline lists stay silent unless there is a quiz to show.
+  if (lessonId && assessments.length === 0) return null;
 
   let body: React.ReactNode;
   if (isLoading) {
@@ -51,8 +52,8 @@ export function StudentCourseAssessments({ courseId }: { courseId: string }) {
     body = (
       <EmptyState
         icon={ClipboardList}
-        title="No assessments yet"
-        description="Your tutor has not set an assessment for this course. Check back later."
+        title="No final assessment"
+        description="This course has no final or post-course assessment."
       />
     );
   } else {
@@ -67,12 +68,14 @@ export function StudentCourseAssessments({ courseId }: { courseId: string }) {
     );
   }
 
+  if (lessonId) return <div className="p-3">{body}</div>;
+
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">Assessments</h2>
+        <h2 className="text-lg font-semibold text-foreground">Final assessments</h2>
         <p className="text-sm text-muted-foreground">
-          Tests and question papers for this course. You can take these at any time.
+          These open once you have completed the course.
         </p>
       </div>
       {body}
@@ -91,7 +94,18 @@ function StudentAssessmentCard({ assessment }: { assessment: StudentAssessmentSu
         <div className="flex flex-wrap items-center gap-1.5">
           <AssessmentTypeBadge type={assessment.type} />
           <AttemptStatusBadge status={assessment.myStatus} />
+          <Badge variant="outline">{assessment.isMandatory ? "Required" : "Optional"}</Badge>
         </div>
+        {assessment.lockReason ? (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Lock className="size-3.5" />
+            {assessment.lockReason}
+          </p>
+        ) : assessment.dueAt && assessment.myStatus !== "PASSED" ? (
+          <p className="text-xs font-medium text-foreground">
+            Due by {new Date(assessment.dueAt).toLocaleDateString("en-GB")}
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
           Pass {assessment.passPercent}%
           {assessment.type === "MCQ" ? ` · ${pluralize(assessment.questionCount, "question")}` : ""}
@@ -104,7 +118,7 @@ function StudentAssessmentCard({ assessment }: { assessment: StudentAssessmentSu
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {assessment.myStatus === "PASSED" ? (
+        {assessment.lockReason ? null : assessment.myStatus === "PASSED" ? (
           resultHref ? (
             <Button size="sm" variant="outline" nativeButton={false} render={<Link href={resultHref} />}>
               View result

@@ -11,6 +11,7 @@ import { AppConfigService } from '../../config/app-config.service';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { ProgressService } from '../progress/progress.service';
 import { CoursesService } from '../courses/courses.service';
 import { LessonsService } from '../lessons/lessons.service';
 import { IStorageService, STORAGE_SERVICE } from '../storage/storage.interface';
@@ -84,6 +85,7 @@ export class CourseFilesService {
     private readonly prisma: PrismaService,
     private readonly coursesService: CoursesService,
     private readonly lessonsService: LessonsService,
+    private readonly progress: ProgressService,
     private readonly config: AppConfigService,
     private readonly localStorage: LocalStorageService,
     private readonly streamTokens: StreamTokenService,
@@ -343,6 +345,7 @@ export class CourseFilesService {
    */
   async createStreamUrlForStudent(studentUserId: string, fileId: string): Promise<FileStreamUrlDto> {
     const file = await this.getForStudentDownload(studentUserId, fileId);
+    await this.assertOpenToStudent(studentUserId, file);
     return this.signStreamUrl(studentUserId, file.id);
   }
 
@@ -509,6 +512,7 @@ export class CourseFilesService {
   ): Promise<FileStreamUrlDto> {
     const material = await this.getStudyMaterialOrThrow(fileId);
     await this.coursesService.assertStudentEnrolled(studentUserId, material.courseId);
+    await this.assertOpenToStudent(studentUserId, material);
     return this.signStreamUrl(studentUserId, material.id);
   }
 
@@ -633,13 +637,8 @@ export class CourseFilesService {
       throw new BadRequestException('This file is not study material');
     }
 
-    if (file.lessonId) {
-      // A locked lesson must not be progressed through by calling this
-      // endpoint directly.
-      if (await this.lessonsService.isLessonLockedForStudent(student.id, file.lessonId)) {
-        throw new ForbiddenException('Finish the earlier lessons of this course first');
-      }
-    }
+    // A locked lesson must not be progressed through by calling this endpoint directly.
+    await this.assertOpenToStudent(studentUserId, file);
 
     await this.prisma.fileView.upsert({
       where: { studentId_fileId: { studentId: student.id, fileId } },
@@ -652,6 +651,21 @@ export class CourseFilesService {
       : false;
 
     return { lessonCompleted };
+  }
+
+  /** Closed during a secure exam, and while the file's lesson is still locked. */
+  private async assertOpenToStudent(
+    studentUserId: string,
+    file: { courseId: string; lessonId: string | null },
+  ): Promise<void> {
+    const student = await this.prisma.student.findUnique({ where: { userId: studentUserId } });
+    if (!student) {
+      throw new NotFoundException('Student profile not found');
+    }
+    await this.progress.assertNotInExam(student.id, file.courseId);
+    if (file.lessonId && (await this.lessonsService.isLessonLockedForStudent(student.id, file.lessonId))) {
+      throw new ForbiddenException('Finish the earlier lessons and required quizzes first');
+    }
   }
 
   private studyMaterialSearch(search?: string): Prisma.CourseFileWhereInput {

@@ -19,8 +19,9 @@ import type {
   UpdateAssessmentPayload,
 } from "@/types/assessment";
 
-/** Question papers and submissions are PDFs; the API accepts nothing else. */
-export const PDF_ACCEPT = "application/pdf,.pdf";
+/** Question papers and submissions are PDF or Word; the API accepts nothing else. */
+export const DOCUMENT_ACCEPT = ".pdf,.docx";
+export const isWordFile = (name: string) => /\.docx$/i.test(name);
 export const PDF_MAX_BYTES = 50 * 1024 * 1024;
 
 /**
@@ -188,8 +189,8 @@ export const studentAssessmentsApi = {
     return unwrap(apiClient.get<ApiEnvelope<StudentAssessmentDetail>>(`/student/assessments/${id}`));
   },
   /** Returns the existing IN_PROGRESS attempt when there is one; 409 after a pass. */
-  startAttempt(id: string) {
-    return unwrap(apiClient.post<ApiEnvelope<AttemptDetail>>(`/student/assessments/${id}/attempts`));
+  startAttempt(id: string, identity?: { password: string; declarationAccepted: boolean }) {
+    return unwrap(apiClient.post<ApiEnvelope<AttemptDetail>>(`/student/assessments/${id}/attempts`, identity));
   },
   submitMcq(attemptId: string, payload: SubmitMcqPayload) {
     return unwrap(apiClient.post<ApiEnvelope<AttemptDetail>>(`/student/attempts/${attemptId}/submit`, payload));

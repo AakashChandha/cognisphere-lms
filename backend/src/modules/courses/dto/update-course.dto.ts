@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
 import { CourseProgressionMode } from '@prisma/client';
 
 export class UpdateCourseDto {
@@ -28,4 +28,15 @@ export class UpdateCourseDto {
   @IsOptional()
   @IsEnum(CourseProgressionMode)
   progressionMode?: CourseProgressionMode;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  certificateEnabled?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 240, description: 'Sentence printed on the certificate' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  certificateText?: string;
 }

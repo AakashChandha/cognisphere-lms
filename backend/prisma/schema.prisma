@@ -148,13 +148,15 @@ model User {
   student               Student?
   tutor                 Tutor?
   refreshTokens         RefreshToken[]
-  auditLogs             AuditLog[]          @relation("AuditActor")
-  authoredAnnouncements Announcement[]      @relation("AnnouncementAuthor")
-  uploadedFiles         CourseFile[]        @relation("FileUploader")
-  gradedAttempts        AssessmentAttempt[] @relation("AttemptGrader")
+  auditLogs             AuditLog[]           @relation("AuditActor")
+  authoredAnnouncements Announcement[]       @relation("AnnouncementAuthor")
+  uploadedFiles         CourseFile[]         @relation("FileUploader")
+  gradedAttempts        AssessmentAttempt[]  @relation("AttemptGrader")
   queryMessages         CourseQueryMessage[] @relation("QueryMessageAuthor")
 
   @@index([isActive])
+  signature UserSignature?
+
   @@map("users")
 }
 
@@ -216,6 +218,9 @@ model Student {
   attempts          AssessmentAttempt[]
   queries           CourseQuery[]
 
+  studyTimes   StudyTime[]
+  certificates Certificate[]
+
   @@map("students")
 }
 
@@ -254,6 +259,10 @@ model Course {
   /// Set by an administrator; while present the course is hidden from students and read-only for its tutor.
   deactivatedAt      DateTime?             @map("deactivated_at")
   deactivationReason String?               @map("deactivation_reason")
+  /// Students who finish every lesson and required assessment get a certificate.
+  certificateEnabled Boolean               @default(false) @map("certificate_enabled")
+  /// The sentence printed under the course title on the certificate.
+  certificateText    String?               @map("certificate_text")
   createdAt          DateTime              @default(now()) @map("created_at")
   updatedAt          DateTime              @updatedAt @map("updated_at")
 
@@ -264,6 +273,7 @@ model Course {
   announcements Announcement[]
   assessments   Assessment[]
   queries       CourseQuery[]
+  certificates  Certificate[]
 
   @@index([tutorId])
   @@index([status])
@@ -271,18 +281,22 @@ model Course {
 }
 
 model Lesson {
-  id         String   @id @default(uuid())
-  courseId   String   @map("course_id")
-  title      String
-  content    String
-  orderIndex Int      @default(0) @map("order_index")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(uuid())
+  courseId         String   @map("course_id")
+  title            String
+  content          String
+  orderIndex       Int      @default(0) @map("order_index")
+  /// Nominal study time declared in the course storyboard.
+  estimatedMinutes Int?     @map("estimated_minutes")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
   files       CourseFile[]
   completions LessonCompletion[]
   queries     CourseQuery[]
+  assessments Assessment[]
+  studyTimes  StudyTime[]
 
   @@index([courseId])
   @@map("lessons")
@@ -379,21 +393,30 @@ model FileView {
 /// DOCUMENT assessments hand out a question paper and wait for a tutor to
 /// grade the file the student uploads back.
 model Assessment {
-  id               String           @id @default(uuid())
-  courseId         String           @map("course_id")
-  type             AssessmentType
-  title            String
-  instructions     String           @default("")
+  id                     String           @id @default(uuid())
+  courseId               String           @map("course_id")
+  /// Set: a quiz taken after this lesson. Null: a final or post-course assessment.
+  lessonId               String?          @map("lesson_id")
+  /// Required to progress (sequential courses) and to earn the certificate.
+  isMandatory            Boolean          @default(true) @map("is_mandatory")
+  /// Password + declaration before starting; MCQ also locks the course content.
+  secureMode             Boolean          @default(false) @map("secure_mode")
+  /// Set: a post-course task, opened on course completion and due this many days later.
+  dueDaysAfterCompletion Int?             @map("due_days_after_completion")
+  type                   AssessmentType
+  title                  String
+  instructions           String           @default("")
   /// Score (0-100) an MCQ attempt must reach to pass.
-  passPercent      Int              @default(70) @map("pass_percent")
+  passPercent            Int              @default(70) @map("pass_percent")
   /// MCQ only. Null means untimed.
-  timeLimitMinutes Int?             @map("time_limit_minutes")
-  status           AssessmentStatus @default(DRAFT)
-  orderIndex       Int              @default(0) @map("order_index")
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
+  timeLimitMinutes       Int?             @map("time_limit_minutes")
+  status                 AssessmentStatus @default(DRAFT)
+  orderIndex             Int              @default(0) @map("order_index")
+  createdAt              DateTime         @default(now()) @map("created_at")
+  updatedAt              DateTime         @updatedAt @map("updated_at")
 
   course    Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson    Lesson?              @relation(fields: [lessonId], references: [id], onDelete: SetNull)
   questions AssessmentQuestion[]
   attempts  AssessmentAttempt[]
   /// The QUESTION_PAPER files handed out by a DOCUMENT assessment.
@@ -440,18 +463,19 @@ model AssessmentOption {
 /// One student run at an assessment. Retries are unlimited: each retry is a
 /// new row with the next `attemptNumber`, and the best score is what counts.
 model AssessmentAttempt {
-  id            String        @id @default(uuid())
-  assessmentId  String        @map("assessment_id")
-  studentId     String        @map("student_id")
-  attemptNumber Int           @map("attempt_number")
-  status        AttemptStatus @default(IN_PROGRESS)
+  id                  String        @id @default(uuid())
+  assessmentId        String        @map("assessment_id")
+  studentId           String        @map("student_id")
+  attemptNumber       Int           @map("attempt_number")
+  status              AttemptStatus @default(IN_PROGRESS)
   /// 0-100. Set on MCQ submit, or by the tutor when grading a document.
-  scorePercent  Int?          @map("score_percent")
-  feedback      String?
-  startedAt     DateTime      @default(now()) @map("started_at")
-  submittedAt   DateTime?     @map("submitted_at")
-  gradedAt      DateTime?     @map("graded_at")
-  gradedById    String?       @map("graded_by_id")
+  scorePercent        Int?          @map("score_percent")
+  feedback            String?
+  startedAt           DateTime      @default(now()) @map("started_at")
+  submittedAt         DateTime?     @map("submitted_at")
+  gradedAt            DateTime?     @map("graded_at")
+  gradedById          String?       @map("graded_by_id")
+  identityConfirmedAt DateTime?     @map("identity_confirmed_at")
 
   assessment  Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   student     Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -572,4 +596,54 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/// Time a student actively spent on a lesson, accumulated from page heartbeats.
+model StudyTime {
+  studentId   String   @map("student_id")
+  lessonId    String   @map("lesson_id")
+  seconds     Int      @default(0)
+  firstSeenAt DateTime @default(now()) @map("first_seen_at")
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson  Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, lessonId])
+  @@map("study_times")
+}
+
+/// Issued once. Names are copied so later edits never change a printed certificate.
+model Certificate {
+  id          String   @id @default(uuid())
+  serial      Int      @unique @default(autoincrement())
+  studentId   String   @map("student_id")
+  courseId    String   @map("course_id")
+  studentName String   @map("student_name")
+  courseTitle String   @map("course_title")
+  text        String?
+  completedAt DateTime @map("completed_at")
+  /// PNG data URLs, copied at issue so a re-signing never alters old certificates.
+  coordinatorSignature String @map("coordinator_signature")
+  directorSignature    String @map("director_signature")
+  issuedAt    DateTime @default(now()) @map("issued_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@map("certificates")
+}
+
+/// A tutor's or admin's signature, printed on certificates. Kept apart so user queries stay small.
+model UserSignature {
+  userId    String   @id @map("user_id")
+  image     String
+  /// At most one admin holds this; their signature prints as Managing Director.
+  isDirector Boolean @default(false) @map("is_director")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_signatures")
 }

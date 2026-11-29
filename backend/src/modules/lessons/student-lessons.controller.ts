@@ -19,6 +19,14 @@ export class StudentLessonsController {
     return this.lessonsService.findForStudent(user.id, id);
   }
 
+  @Post(':id/heartbeat')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sent while the lesson is on screen; logs study time' })
+  async heartbeat(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.lessonsService.recordStudyTime(user.id, id);
+    return { message: 'Recorded', data: null };
+  }
+
   @Post(':id/complete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Mark a lesson as completed' })

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { FileUpload } from "@/components/shared/file-upload";
 import { AssessmentFileViewerDialog } from "@/components/assessments/assessment-file-viewer";
-import { PDF_ACCEPT, PDF_MAX_BYTES, studentAssessmentsApi } from "@/lib/api/assessments.api";
+import { DOCUMENT_ACCEPT, PDF_MAX_BYTES, studentAssessmentsApi } from "@/lib/api/assessments.api";
 import { formatFileSize } from "@/lib/utils/format";
 import { ApiError } from "@/types/api";
 import type { AttemptDetail, StudentAssessmentDetail } from "@/types/assessment";
@@ -49,7 +49,7 @@ export function DocumentAttemptPanel({ assessment, attempt, onSubmitted }: Docum
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{assessment.questionPaper.originalName}</p>
               <p className="text-xs text-muted-foreground">
-                PDF · {formatFileSize(assessment.questionPaper.sizeBytes)} · read on screen, no download
+                {formatFileSize(assessment.questionPaper.sizeBytes)}
               </p>
             </div>
             <Button size="sm" className="shrink-0" onClick={() => setPaperOpen(true)}>
@@ -77,10 +77,10 @@ export function DocumentAttemptPanel({ assessment, attempt, onSubmitted }: Docum
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              Write your answers, save them as a single PDF, then upload it here.
+              Write your answers, save them as a single PDF or Word file, then upload it here.
             </p>
             <FileUpload
-              accept={PDF_ACCEPT}
+              accept={DOCUMENT_ACCEPT}
               maxSizeBytes={PDF_MAX_BYTES}
               isUploading={uploadMutation.isPending}
               progress={progress}
@@ -89,7 +89,7 @@ export function DocumentAttemptPanel({ assessment, attempt, onSubmitted }: Docum
                 await uploadMutation.mutateAsync(file);
               }}
             />
-            <p className="text-xs text-muted-foreground">PDF only, up to {formatFileSize(PDF_MAX_BYTES)}.</p>
+            <p className="text-xs text-muted-foreground">PDF or Word, up to {formatFileSize(PDF_MAX_BYTES)}.</p>
           </>
         )}
 

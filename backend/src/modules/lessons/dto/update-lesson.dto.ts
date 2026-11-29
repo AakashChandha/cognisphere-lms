@@ -18,4 +18,10 @@ export class UpdateLessonDto {
   @IsInt()
   @Min(0)
   orderIndex?: number;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Nominal study time from the storyboard' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  estimatedMinutes?: number | null;
 }

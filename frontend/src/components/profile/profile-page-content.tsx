@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/shared/page-header";
 import { ErrorState } from "@/components/shared/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SignaturePad } from "@/components/profile/signature-pad";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { ChangePasswordForm } from "@/components/profile/change-password-form";
 import { RoleBadge } from "@/components/shared/status-badge";
@@ -68,6 +69,17 @@ export function ProfilePageContent({
                 <ProfileForm role={role} profile={profile} showExpertise={showExpertise} />
               </CardContent>
             </Card>
+
+            {role !== "STUDENT" ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Certificate signature</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <SignaturePad />
+                </CardContent>
+              </Card>
+            ) : null}
 
             <Card>
               <CardHeader>

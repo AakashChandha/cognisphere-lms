@@ -63,6 +63,7 @@ import {
   uploadCourseThumbnail,
 } from "@/lib/api/courses.api";
 import { formatDate, pluralize } from "@/lib/utils/format";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CourseStatus } from "@/types/course";
 import { ApiError } from "@/types/api";
@@ -72,6 +73,8 @@ const updateCourseSchema = z.object({
   description: z.string().trim().min(10, "Write at least a sentence so students know what the course covers"),
   thumbnailUrl: z.union([z.string().url("Enter a valid URL"), z.literal("")]).optional(),
   progressionMode: z.enum(["FREE", "SEQUENTIAL"]),
+  certificateEnabled: z.boolean(),
+  certificateText: z.string().max(240, "Keep it under 240 characters"),
 });
 
 type UpdateCourseValues = z.infer<typeof updateCourseSchema>;
@@ -112,10 +115,18 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
 
   const form = useForm<UpdateCourseValues>({
     resolver: zodResolver(updateCourseSchema),
-    defaultValues: { title: "", description: "", thumbnailUrl: "", progressionMode: "FREE" },
+    defaultValues: {
+      title: "",
+      description: "",
+      thumbnailUrl: "",
+      progressionMode: "FREE",
+      certificateEnabled: false,
+      certificateText: "",
+    },
   });
 
   const thumbnailValue = useWatch({ control: form.control, name: "thumbnailUrl" });
+  const showCertificateText = useWatch({ control: form.control, name: "certificateEnabled" });
 
   React.useEffect(() => {
     if (courseQuery.data) {
@@ -124,6 +135,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
         description: courseQuery.data.description,
         thumbnailUrl: courseQuery.data.thumbnailUrl ?? "",
         progressionMode: courseQuery.data.progressionMode ?? "FREE",
+        certificateEnabled: courseQuery.data.certificateEnabled,
+        certificateText: courseQuery.data.certificateText ?? "",
       });
     }
   }, [courseQuery.data, form]);
@@ -143,6 +156,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
         description: values.description,
         thumbnailUrl: values.thumbnailUrl || undefined,
         progressionMode: values.progressionMode,
+        certificateEnabled: values.certificateEnabled,
+        certificateText: values.certificateText,
       }),
     onSuccess: () => {
       toast.success("Course details saved");
@@ -476,6 +491,41 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="certificateEnabled"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between gap-3">
+                        <div>
+                          <FormLabel>Completion certificate</FormLabel>
+                          <FormDescription>
+                            Issued once every lesson is done and every mandatory assessment is passed.
+                          </FormDescription>
+                        </div>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} />
+                      </FormItem>
+                    )}
+                  />
+                  {showCertificateText ? (
+                    <FormField
+                      control={form.control}
+                      name="certificateText"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Certificate wording</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              rows={2}
+                              disabled={readOnly}
+                              placeholder="and has demonstrated an understanding of…"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ) : null}
                   <div className="space-y-2">
                     <Label>Cover image</Label>
                     <CoverImagePicker

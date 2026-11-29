@@ -1,6 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { AssessmentType, CourseProgressionMode } from '@prisma/client';
+import { AssessmentType, AttemptStatus, CourseProgressionMode } from '@prisma/client';
 import { StudentAssessmentStatus } from '../../assessments/dto/student-assessment-response.dto';
+
+export class StudentProgressAttemptDto {
+  @ApiProperty() attemptNumber: number;
+  @ApiProperty({ enum: AttemptStatus }) status: AttemptStatus;
+  @ApiProperty({ nullable: true }) scorePercent: number | null;
+  @ApiProperty() startedAt: Date;
+  @ApiProperty({ nullable: true }) submittedAt: Date | null;
+  @ApiProperty({ nullable: true }) identityConfirmedAt: Date | null;
+}
 
 /**
  * How one student is doing on one assessment, from the staff side. The
@@ -20,6 +29,7 @@ export class StudentProgressCourseAssessmentDto {
   bestScorePercent: number | null;
   @ApiProperty() attemptsCount: number;
   @ApiProperty({ nullable: true }) latestAttemptId: string | null;
+  @ApiProperty({ type: [StudentProgressAttemptDto] }) attempts: StudentProgressAttemptDto[];
 }
 
 export class StudentProgressCourseLessonDto {
@@ -28,6 +38,10 @@ export class StudentProgressCourseLessonDto {
   @ApiProperty() orderIndex: number;
   @ApiProperty() isCompleted: boolean;
   @ApiProperty({ nullable: true }) completedAt: Date | null;
+  @ApiProperty({ nullable: true }) estimatedMinutes: number | null;
+  @ApiProperty() studySeconds: number;
+  @ApiProperty() filesViewed: number;
+  @ApiProperty() filesTotal: number;
 }
 
 export class StudentProgressCourseDto {
@@ -48,6 +62,8 @@ export class StudentProgressCourseDto {
     description: 'Newest of this student lesson completions and assessment attempt updates',
   })
   lastActivityAt: Date | null;
+  @ApiProperty() studySeconds: number;
+  @ApiProperty({ nullable: true }) certificateSerial: number | null;
   @ApiProperty({ type: [StudentProgressCourseLessonDto] })
   lessons: StudentProgressCourseLessonDto[];
   @ApiProperty({ type: [StudentProgressCourseAssessmentDto], description: 'Published assessments only' })

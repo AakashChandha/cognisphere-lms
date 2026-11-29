@@ -31,6 +31,9 @@ export const studentLessonsApi = {
   getById(id: string) {
     return unwrap(apiClient.get<ApiEnvelope<Lesson>>(`/student/lessons/${id}`));
   },
+  heartbeat(id: string) {
+    return unwrap(apiClient.post<ApiEnvelope<null>>(`/student/lessons/${id}/heartbeat`));
+  },
   setCompleted(id: string, completed: boolean) {
     return completed
       ? unwrap(apiClient.post<ApiEnvelope<null>>(`/student/lessons/${id}/complete`))

@@ -16,6 +16,14 @@ export interface StudentProgressCourseAssessment {
   bestScorePercent: number | null;
   attemptsCount: number;
   latestAttemptId: string | null;
+  attempts: {
+    attemptNumber: number;
+    status: StudentProgressCourseAssessment["status"];
+    scorePercent: number | null;
+    startedAt: string;
+    submittedAt: string | null;
+    identityConfirmedAt: string | null;
+  }[];
 }
 
 export interface StudentProgressCourseLesson {
@@ -24,6 +32,10 @@ export interface StudentProgressCourseLesson {
   orderIndex: number;
   isCompleted: boolean;
   completedAt: string | null;
+  estimatedMinutes: number | null;
+  studySeconds: number;
+  filesViewed: number;
+  filesTotal: number;
 }
 
 export interface StudentProgressCourse {
@@ -41,6 +53,8 @@ export interface StudentProgressCourse {
   nextLessonTitle: string | null;
   /** Newest of lesson completions and attempt updates. */
   lastActivityAt: string | null;
+  studySeconds: number;
+  certificateSerial: number | null;
   lessons: StudentProgressCourseLesson[];
   assessments: StudentProgressCourseAssessment[];
 }

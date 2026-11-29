@@ -71,7 +71,7 @@ export function CourseLessonsManager({ courseId, readOnly = false, progressionMo
   }
 
   const createMutation = useMutation({
-    mutationFn: (values: LessonFormValues) => tutorLessonsApi.create(courseId, values),
+    mutationFn: (values: LessonFormValues) => tutorLessonsApi.create(courseId, { ...values, estimatedMinutes: values.estimatedMinutes ?? undefined }),
     onSuccess: (lesson) => {
       toast.success(`"${lesson.title}" added`);
       setFormState({ open: false, lesson: null });
@@ -82,7 +82,11 @@ export function CourseLessonsManager({ courseId, readOnly = false, progressionMo
 
   const updateMutation = useMutation({
     mutationFn: (values: LessonFormValues & { id: string }) =>
-      tutorLessonsApi.update(values.id, { title: values.title, content: values.content }),
+      tutorLessonsApi.update(values.id, {
+        title: values.title,
+        content: values.content,
+        estimatedMinutes: values.estimatedMinutes,
+      }),
     onSuccess: (lesson) => {
       toast.success(`"${lesson.title}" saved`);
       setFormState({ open: false, lesson: null });

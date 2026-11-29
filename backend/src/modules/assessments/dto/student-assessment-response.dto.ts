@@ -1,10 +1,19 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { AssessmentStage } from '../../progress/progress.rules';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AssessmentType, AttemptStatus } from '@prisma/client';
 import { AssessmentFileDto, AssessmentQuestionDto } from './assessment-response.dto';
 
 export type StudentAssessmentStatus = 'NOT_STARTED' | AttemptStatus;
 
 export class StudentAssessmentSummaryDto {
+  @ApiProperty({ nullable: true }) lessonId: string | null;
+  @ApiProperty({ enum: ['LESSON', 'FINAL', 'POST_COURSE'] }) stage: AssessmentStage;
+  @ApiProperty() isMandatory: boolean;
+  @ApiProperty() secureMode: boolean;
+  @ApiProperty({ nullable: true }) dueDaysAfterCompletion: number | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Why it cannot be started yet' })
+  lockReason?: string | null;
+  @ApiPropertyOptional({ nullable: true }) dueAt?: Date | null;
   @ApiProperty() id: string;
   @ApiProperty() courseId: string;
   @ApiProperty() courseTitle: string;

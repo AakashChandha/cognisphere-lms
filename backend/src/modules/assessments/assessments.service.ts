@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -14,7 +15,11 @@ import {
   Prisma,
   RoleName,
 } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ProgressService } from '../progress/progress.service';
+import { stageOf } from '../progress/progress.rules';
+import { StartAttemptDto } from './dto/start-attempt.dto';
 import { computeAssessmentStanding } from './assessment-standing.util';
 import { AppConfigService } from '../../config/app-config.service';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
@@ -114,9 +119,9 @@ export interface AssessmentUploadArgs {
   sizeBytes: number;
 }
 
-function isPdfUpload(originalName: string, mimeType: string): boolean {
-  const ext = originalName.includes('.') ? originalName.split('.').pop()!.toLowerCase() : '';
-  return ext === 'pdf' || (mimeType || '').toLowerCase() === 'application/pdf';
+/** DOCX is accepted so a form (e.g. a risk assessment) can be handed out editable. */
+function isDocumentUpload(originalName: string): boolean {
+  return /\.(pdf|docx)$/i.test(originalName);
 }
 
 /**
@@ -137,6 +142,7 @@ export class AssessmentsService {
     private readonly localStorage: LocalStorageService,
     private readonly streamTokens: StreamTokenService,
     @Inject(STORAGE_SERVICE) private readonly storage: IStorageService,
+    private readonly progress: ProgressService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -195,6 +201,9 @@ export class AssessmentsService {
         // A time limit only makes sense for a timed MCQ run.
         timeLimitMinutes: dto.type === AssessmentType.MCQ ? (dto.timeLimitMinutes ?? null) : null,
         orderIndex,
+        ...(await this.placementData(courseId, dto)),
+        isMandatory: dto.isMandatory,
+        secureMode: dto.secureMode,
       },
       include: ASSESSMENT_INCLUDE,
     });
@@ -227,6 +236,9 @@ export class AssessmentsService {
             : assessment.type === AssessmentType.MCQ
               ? dto.timeLimitMinutes
               : null,
+        ...(await this.placementData(assessment.courseId, dto)),
+        isMandatory: dto.isMandatory,
+        secureMode: dto.secureMode,
       },
       include: ASSESSMENT_INCLUDE,
     });
@@ -605,12 +617,15 @@ export class AssessmentsService {
       orderBy: { attemptNumber: 'asc' },
     });
 
-    return assessments.map((a) =>
-      this.toStudentSummaryDto(
+    const progress = await this.progress.evaluate(student.id, courseId);
+
+    return assessments.map((a) => ({
+      ...this.toStudentSummaryDto(
         a,
         myAttempts.filter((att) => att.assessmentId === a.id),
       ),
-    );
+      ...this.gateOf(progress, a.id),
+    }));
   }
 
   async findOneForStudent(
@@ -628,8 +643,11 @@ export class AssessmentsService {
     const summary = this.toStudentSummaryDto(assessment, myAttempts);
     const active = myAttempts.find((a) => a.status === AttemptStatus.IN_PROGRESS) ?? null;
 
+    const progress = await this.progress.evaluate(student.id, assessment.courseId);
+
     return {
       ...summary,
+      ...this.gateOf(progress, assessment.id),
       // The student mapper strips the answer key here, not the caller.
       questions: assessment.questions.map((q) => this.toQuestionDto(q, false)),
       questionPaper: this.questionPaperOf(assessment),
@@ -641,7 +659,11 @@ export class AssessmentsService {
    * Retries are unlimited, but a pass is final and an unfinished attempt is
    * resumed rather than duplicated.
    */
-  async startAttempt(studentUserId: string, assessmentId: string): Promise<AttemptDetailDto> {
+  async startAttempt(
+    studentUserId: string,
+    assessmentId: string,
+    dto: StartAttemptDto,
+  ): Promise<AttemptDetailDto> {
     const student = await this.getStudentOrThrow(studentUserId);
     const assessment = await this.getVisibleToStudentOrThrow(student.id, assessmentId);
 
@@ -651,6 +673,7 @@ export class AssessmentsService {
     });
 
     const inProgress = attempts.find((a) => a.status === AttemptStatus.IN_PROGRESS);
+    await this.assertUnlocked(student.id, assessment);
     if (inProgress) {
       return this.loadStudentAttempt(student.id, inProgress.id);
     }
@@ -661,8 +684,17 @@ export class AssessmentsService {
 
     const attemptNumber = (attempts[0]?.attemptNumber ?? 0) + 1;
 
+    if (assessment.secureMode) {
+      await this.assertIdentity(studentUserId, dto);
+    }
+
     const created = await this.prisma.assessmentAttempt.create({
-      data: { assessmentId: assessment.id, studentId: student.id, attemptNumber },
+      data: {
+        assessmentId: assessment.id,
+        studentId: student.id,
+        attemptNumber,
+        identityConfirmedAt: assessment.secureMode ? new Date() : null,
+      },
       include: ATTEMPT_DETAIL_INCLUDE,
     });
 
@@ -759,6 +791,7 @@ export class AssessmentsService {
       if (attempt.status !== AttemptStatus.IN_PROGRESS) {
         throw new ConflictException('This attempt has already been submitted');
       }
+      await this.assertUnlocked(student.id, attempt.assessment);
       this.assertPdf(file);
 
       ({ storageKey } = await this.storage.upload({
@@ -986,6 +1019,41 @@ export class AssessmentsService {
     return count > 0;
   }
 
+  private gateOf(progress: Awaited<ReturnType<ProgressService['evaluate']>>, assessmentId: string) {
+    const state = progress.assessments.get(assessmentId)!;
+    return { lockReason: progress.lockReason(state), dueAt: progress.dueAt(state) };
+  }
+
+  private async assertUnlocked(studentId: string, assessment: { id: string; courseId: string }) {
+    const progress = await this.progress.evaluate(studentId, assessment.courseId);
+    const { lockReason } = this.gateOf(progress, assessment.id);
+    if (lockReason) {
+      throw new ForbiddenException(lockReason);
+    }
+  }
+
+  /** A wrong password is a 400: a 401 would sign the student out. */
+  private async assertIdentity(userId: string, dto: StartAttemptDto): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!dto.declarationAccepted || !(await bcrypt.compare(dto.password ?? '', user.passwordHash))) {
+      throw new BadRequestException('Enter your password and accept the declaration to start');
+    }
+  }
+
+  /** A lesson quiz, a final exam or a post-course task; only one placement applies. */
+  private async placementData(
+    courseId: string,
+    dto: { lessonId?: string | null; dueDaysAfterCompletion?: number | null },
+  ) {
+    if (dto.lessonId && !(await this.prisma.lesson.count({ where: { id: dto.lessonId, courseId } }))) {
+      throw new BadRequestException('That lesson is not part of this course');
+    }
+    return {
+      lessonId: dto.lessonId,
+      dueDaysAfterCompletion: dto.lessonId ? null : dto.dueDaysAfterCompletion,
+    };
+  }
+
   private assertMcq(type: AssessmentType): void {
     if (type !== AssessmentType.MCQ) {
       throw new BadRequestException(
@@ -1007,8 +1075,8 @@ export class AssessmentsService {
     if (file.sizeBytes > this.config.storage.maxFileSizeBytes) {
       throw new BadRequestException('File exceeds the maximum allowed size');
     }
-    if (!isPdfUpload(file.originalName, file.mimeType)) {
-      throw new BadRequestException('Only PDF files can be used for assessments');
+    if (!isDocumentUpload(file.originalName)) {
+      throw new BadRequestException('Only PDF or Word (.docx) files can be used for assessments');
     }
   }
 
@@ -1129,6 +1197,11 @@ export class AssessmentsService {
       type: assessment.type,
       title: assessment.title,
       instructions: assessment.instructions,
+      lessonId: assessment.lessonId,
+      stage: stageOf(assessment),
+      isMandatory: assessment.isMandatory,
+      secureMode: assessment.secureMode,
+      dueDaysAfterCompletion: assessment.dueDaysAfterCompletion,
       passPercent: assessment.passPercent,
       timeLimitMinutes: assessment.timeLimitMinutes,
       status: assessment.status,
@@ -1166,6 +1239,11 @@ export class AssessmentsService {
       type: assessment.type,
       title: assessment.title,
       instructions: assessment.instructions,
+      lessonId: assessment.lessonId,
+      stage: stageOf(assessment),
+      isMandatory: assessment.isMandatory,
+      secureMode: assessment.secureMode,
+      dueDaysAfterCompletion: assessment.dueDaysAfterCompletion,
       passPercent: assessment.passPercent,
       timeLimitMinutes: assessment.timeLimitMinutes,
       questionCount: assessment.questions.length,

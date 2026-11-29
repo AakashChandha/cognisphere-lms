@@ -17,7 +17,17 @@ export interface AssessmentFileRef {
   sizeBytes: number;
 }
 
-export interface AssessmentSummary {
+export interface AssessmentGate {
+  /** Set when the quiz follows a lesson. */
+  lessonId: string | null;
+  stage: "LESSON" | "FINAL" | "POST_COURSE";
+  isMandatory: boolean;
+  /** Password + declaration to start; MCQ also locks the course content. */
+  secureMode: boolean;
+  dueDaysAfterCompletion: number | null;
+}
+
+export interface AssessmentSummary extends AssessmentGate {
   id: string;
   courseId: string;
   courseTitle: string;
@@ -61,7 +71,10 @@ export interface AssessmentDetail extends AssessmentSummary {
   questionPaper: AssessmentFileRef | null;
 }
 
-export interface StudentAssessmentSummary {
+export interface StudentAssessmentSummary extends AssessmentGate {
+  /** Why it cannot be started yet. */
+  lockReason?: string | null;
+  dueAt?: string | null;
   id: string;
   courseId: string;
   courseTitle: string;
@@ -129,7 +142,7 @@ export interface AttemptDetail extends AttemptSummary {
   submissions: AttemptSubmissionFile[];
 }
 
-export interface CreateAssessmentPayload {
+export interface CreateAssessmentPayload extends Partial<Omit<AssessmentGate, "stage">> {
   type: AssessmentType;
   title: string;
   instructions?: string;
@@ -137,7 +150,7 @@ export interface CreateAssessmentPayload {
   timeLimitMinutes?: number | null;
 }
 
-export interface UpdateAssessmentPayload {
+export interface UpdateAssessmentPayload extends Partial<Omit<AssessmentGate, "stage">> {
   title?: string;
   instructions?: string;
   passPercent?: number;

@@ -24,6 +24,8 @@ import {
   AttemptStatusBadge,
   formatScore,
 } from "@/components/assessments/assessment-badges";
+import { certificateNumber } from "@/lib/api/certificates.api";
+import { downloadProgressCsv } from "@/lib/utils/progress-csv";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,9 @@ export function StudentProgressView({ detail, role }: { detail: StudentProgressD
   return (
     <div className="space-y-6">
       <PageBreadcrumb items={[{ label: "Students", href: `/${role}/students` }, { label: fullName }]} />
+      <Button variant="outline" size="sm" onClick={() => downloadProgressCsv(detail)}>
+        Export audit log (CSV)
+      </Button>
 
       <header className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -184,6 +189,8 @@ function CourseProgressCard({ course, role }: { course: StudentProgressCourse; r
             <p className="text-xs text-muted-foreground">
               Enrolled {formatDate(course.enrolledAt)} ·{" "}
               {course.lastActivityAt ? `last active ${formatRelativeTime(course.lastActivityAt)}` : "no activity yet"}
+              {` · ${Math.round(course.studySeconds / 60)} min studied`}
+              {course.certificateSerial ? ` · ${certificateNumber(course.certificateSerial)}` : ""}
             </p>
           </div>
 
@@ -232,6 +239,11 @@ function CourseProgressCard({ course, role }: { course: StudentProgressCourse; r
                   >
                     {index + 1}. {lesson.title}
                   </span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {Math.round(lesson.studySeconds / 60)}
+                    {lesson.estimatedMinutes ? `/${lesson.estimatedMinutes}` : ""} min · {lesson.filesViewed}/
+                    {lesson.filesTotal} files
+                  </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {lesson.isCompleted
                       ? lesson.completedAt
@@ -277,6 +289,17 @@ function CourseProgressCard({ course, role }: { course: StudentProgressCourse; r
                     </Button>
                   ) : null}
                 </div>
+                {assessment.attempts.length > 0 ? (
+                  <ul className="w-full text-xs text-muted-foreground tabular-nums">
+                    {assessment.attempts.map((attempt) => (
+                      <li key={attempt.attemptNumber}>
+                        #{attempt.attemptNumber} · {new Date(attempt.submittedAt ?? attempt.startedAt).toLocaleString("en-GB")}{" "}
+                        · {formatScore(attempt.scorePercent)} · {attempt.status.replace("_", " ").toLowerCase()}
+                        {attempt.identityConfirmedAt ? " · identity confirmed" : ""}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             ))}
           </ul>

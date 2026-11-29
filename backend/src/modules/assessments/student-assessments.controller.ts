@@ -29,6 +29,7 @@ import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-resp
 import { AuditLogService } from '../audit-logs/audit-log.service';
 import { FileStreamUrlDto } from '../course-files/dto/file-stream-url.dto';
 import { AssessmentsService } from './assessments.service';
+import { StartAttemptDto } from './dto/start-attempt.dto';
 import { SubmitAttemptDto } from './dto/submit-attempt.dto';
 import { QueryAttemptsDto } from './dto/query-attempts.dto';
 import { AttemptSummaryDto } from './dto/attempt-response.dto';
@@ -66,8 +67,12 @@ export class StudentAssessmentsController {
   @ApiOperation({
     summary: 'Start an attempt. Resumes an unfinished one; refuses a retake after a pass.',
   })
-  async startAttempt(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    const attempt = await this.assessments.startAttempt(user.id, id);
+  async startAttempt(
+    @Param('id') id: string,
+    @Body() dto: StartAttemptDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const attempt = await this.assessments.startAttempt(user.id, id, dto);
     return { message: 'Attempt started', data: attempt };
   }
 

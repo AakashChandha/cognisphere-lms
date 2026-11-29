@@ -25,6 +25,9 @@ import { formatFileSize, pluralize } from "@/lib/utils/format";
 import { isLessonComplete } from "@/types/lesson";
 import type { CourseFile } from "@/types/course-file";
 
+import { CertificateCard } from "@/components/certificates/certificate-card";
+import { ApiError } from "@/types/api";
+
 const LOCKED_HINT = "Finish the earlier lessons first — this course has to be worked through in order.";
 
 export default function StudentCourseDetailPage() {
@@ -137,7 +140,10 @@ export default function StudentCourseDetailPage() {
         {lessonsQuery.isLoading ? (
           Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)
         ) : lessonsQuery.isError ? (
-          <ErrorState onRetry={() => void lessonsQuery.refetch()} />
+          <ErrorState
+            description={lessonsQuery.error instanceof ApiError ? lessonsQuery.error.message : undefined}
+            onRetry={() => void lessonsQuery.refetch()}
+          />
         ) : lessons.length === 0 ? (
           <EmptyState icon={BookOpen} title="No lessons yet" description="Your tutor is still preparing this course. Check back soon." />
         ) : (
@@ -174,7 +180,7 @@ export default function StudentCourseDetailPage() {
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {locked ? (
-                        <span>Locked until the earlier lessons are complete</span>
+                        <span>Locked until the earlier lessons and quizzes are complete</span>
                       ) : lessonFiles.length === 0 ? (
                         <span>Reading</span>
                       ) : (
@@ -229,6 +235,7 @@ export default function StudentCourseDetailPage() {
                       {body}
                     </Link>
                   )}
+                  <StudentCourseAssessments courseId={courseId} lessonId={lesson.id} />
                 </li>
               );
             })}
@@ -237,6 +244,8 @@ export default function StudentCourseDetailPage() {
       </section>
 
       <StudentCourseAssessments courseId={courseId} />
+
+      <CertificateCard courseId={courseId} />
 
       {courseResources.length > 0 ? (
         <section className="space-y-3">

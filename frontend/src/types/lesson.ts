@@ -7,6 +7,7 @@ export interface Lesson {
   content: string;
   orderIndex: number;
   filesCount: number;
+  estimatedMinutes: number | null;
   /** Only for students: whether they marked this lesson complete. */
   completed?: boolean;
   /**
@@ -39,12 +40,14 @@ export function isLessonComplete(lesson: Lesson): boolean {
 }
 
 export interface CreateLessonPayload {
+  estimatedMinutes?: number | null;
   title: string;
   content?: string;
   orderIndex?: number;
 }
 
 export interface UpdateLessonPayload {
+  estimatedMinutes?: number | null;
   title?: string;
   content?: string;
   orderIndex?: number;

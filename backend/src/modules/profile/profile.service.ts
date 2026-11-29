@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppRole } from '../../common/constants/roles.constant';
 import { UpdateProfileDto } from '../users/dto/update-profile.dto';
@@ -63,6 +63,32 @@ export class ProfileService {
     });
 
     return this.getProfile(userId);
+  }
+
+  async getSignature(userId: string) {
+    const signature = await this.prisma.userSignature.findUnique({ where: { userId } });
+    return { image: signature?.image ?? null, isDirector: signature?.isDirector ?? false };
+  }
+
+  async saveSignature(userId: string, image: string) {
+    await this.prisma.userSignature.upsert({
+      where: { userId },
+      create: { userId, image },
+      update: { image },
+    });
+    return { image };
+  }
+
+  /** Only one person is Managing Director, so taking it clears everyone else. */
+  async setDirector(userId: string, isDirector: boolean) {
+    if (!(await this.prisma.userSignature.count({ where: { userId } }))) {
+      throw new BadRequestException('Add your signature first');
+    }
+    await this.prisma.$transaction([
+      ...(isDirector ? [this.prisma.userSignature.updateMany({ data: { isDirector: false } })] : []),
+      this.prisma.userSignature.update({ where: { userId }, data: { isDirector } }),
+    ]);
+    return { isDirector };
   }
 
   private toResponseDto(user: {

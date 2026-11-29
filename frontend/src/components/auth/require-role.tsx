@@ -20,7 +20,8 @@ export function RequireRole({ role, profileHref, children }: RequireRoleProps) {
   const { user, isLoading } = useAuth();
 
   const isAuthorized = !!user?.roles.includes(role);
-  const mustChangePassword = !!user?.mustChangePassword;
+  /** A page the user has to complete before the app opens. */
+  const setupPath = user?.mustChangePassword ? "/change-password" : user?.needsSignature ? "/signature" : null;
 
   React.useEffect(() => {
     if (isLoading) return;
@@ -28,16 +29,16 @@ export function RequireRole({ role, profileHref, children }: RequireRoleProps) {
       router.replace(loginPathWithReturn(pathname));
       return;
     }
-    if (mustChangePassword) {
-      router.replace("/change-password");
+    if (setupPath) {
+      router.replace(setupPath);
       return;
     }
     if (!isAuthorized) {
       router.replace("/unauthorized");
     }
-  }, [isLoading, user, isAuthorized, mustChangePassword, router, pathname]);
+  }, [isLoading, user, isAuthorized, setupPath, router, pathname]);
 
-  if (isLoading || !user || !isAuthorized || mustChangePassword) {
+  if (isLoading || !user || !isAuthorized || setupPath) {
     return <FullPageSpinner />;
   }
 

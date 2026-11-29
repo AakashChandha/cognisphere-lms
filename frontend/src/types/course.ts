@@ -31,6 +31,8 @@ export interface CourseProgress {
 }
 
 export interface Course {
+  certificateEnabled: boolean;
+  certificateText: string | null;
   id: string;
   title: string;
   slug: string;
@@ -68,6 +70,8 @@ export interface CreateCoursePayload {
 }
 
 export interface UpdateCoursePayload {
+  certificateEnabled?: boolean;
+  certificateText?: string;
   title?: string;
   description?: string;
   thumbnailUrl?: string;

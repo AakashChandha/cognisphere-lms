@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AppConfigService } from '../../../config/app-config.service';
-import { UsersService } from '../../users/users.service';
+import { needsSignature, UsersService } from '../../users/users.service';
 import { JwtAccessPayload, AuthenticatedUser } from '../../../common/interfaces/jwt-payload.interface';
 
 @Injectable()
@@ -36,6 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       lastName: user.lastName,
       roles: user.userRoles.map((ur) => ur.role.name),
       mustChangePassword: user.mustChangePassword,
+      needsSignature: needsSignature(user),
     };
   }
 }

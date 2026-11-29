@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CourseStatus, FilePurpose, Prisma, RoleName } from '@prisma/client';
+import { findSigners } from '../certificates/signers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { IStorageService, STORAGE_SERVICE } from '../storage/storage.interface';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
@@ -71,6 +72,8 @@ export class CoursesService {
         description: dto.description,
         thumbnailUrl: dto.thumbnailUrl,
         progressionMode: dto.progressionMode,
+        certificateEnabled: dto.certificateEnabled,
+        certificateText: dto.certificateText,
         slug,
         status: CourseStatus.DRAFT,
       },
@@ -162,7 +165,7 @@ export class CoursesService {
 
   /**
    * How far a student is through a course. "Next" is the first lesson, in
-   * course order, that is not completed yet (lessons are never locked).
+   * course order, that is not completed yet (locking lives in ProgressService).
    */
   async getProgress(studentId: string, courseId: string): Promise<CourseProgressDto> {
     const [lessons, completions] = await Promise.all([
@@ -268,6 +271,8 @@ export class CoursesService {
         description: dto.description,
         thumbnailUrl: dto.thumbnailUrl,
         progressionMode: dto.progressionMode,
+        certificateEnabled: dto.certificateEnabled,
+        certificateText: dto.certificateText,
       },
       include: COURSE_INCLUDE,
     });
@@ -296,6 +301,12 @@ export class CoursesService {
     const lessonsCount = await this.prisma.lesson.count({ where: { courseId } });
     if (lessonsCount === 0) {
       throw new BadRequestException('Add at least one lesson before publishing the course');
+    }
+
+    if (course.certificateEnabled && !(await findSigners(this.prisma, course.tutorId))) {
+      throw new BadRequestException(
+        'The certificate needs signatures first: the course tutor and the Managing Director (set in an admin profile)',
+      );
     }
 
     const updated = await this.prisma.course.update({
@@ -528,6 +539,8 @@ export class CoursesService {
       description: course.description,
       status: course.status,
       progressionMode: course.progressionMode,
+      certificateEnabled: course.certificateEnabled,
+      certificateText: course.certificateText,
       thumbnailUrl: course.thumbnailUrl,
       tutor: course.tutor
         ? {

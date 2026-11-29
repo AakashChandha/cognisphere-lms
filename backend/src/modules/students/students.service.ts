@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AssessmentStatus, AttemptStatus, CourseStatus, Prisma } from '@prisma/client';
+import { AssessmentStatus, AttemptStatus, CourseStatus, FilePurpose, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
@@ -8,6 +8,7 @@ import { StudentResponseDto } from './dto/student-response.dto';
 import { StudentDashboardDto } from './dto/student-dashboard.dto';
 import { computeAssessmentStanding } from '../assessments/assessment-standing.util';
 import {
+  StudentProgressAttemptDto,
   StudentProgressCourseAssessmentDto,
   StudentProgressDetailDto,
 } from './dto/student-progress.dto';
@@ -219,7 +220,19 @@ export class StudentsService {
     const [lessons, completions, assessments] = await Promise.all([
       this.prisma.lesson.findMany({
         where: { courseId: { in: courseIds } },
-        select: { id: true, courseId: true, title: true, orderIndex: true },
+        select: {
+          id: true,
+          courseId: true,
+          title: true,
+          orderIndex: true,
+          estimatedMinutes: true,
+          studyTimes: { where: { studentId: student.id } },
+          // Interaction log: which files exist and which this student reached the end of.
+          files: {
+            where: { purpose: FilePurpose.LESSON_MATERIAL },
+            select: { views: { where: { studentId: student.id }, select: { id: true } } },
+          },
+        },
         orderBy: { orderIndex: 'asc' },
       }),
       this.prisma.lessonCompletion.findMany({
@@ -253,8 +266,14 @@ export class StudentsService {
         startedAt: true,
         submittedAt: true,
         gradedAt: true,
+        identityConfirmedAt: true,
       },
       orderBy: { attemptNumber: 'asc' },
+    });
+
+    const certificates = await this.prisma.certificate.findMany({
+      where: { studentId: student.id, courseId: { in: courseIds } },
+      select: { courseId: true, serial: true },
     });
 
     const completedAtByLesson = new Map(completions.map((c) => [c.lessonId, c.completedAt]));
@@ -270,6 +289,10 @@ export class StudentsService {
         orderIndex: lesson.orderIndex,
         isCompleted: completedAtByLesson.has(lesson.id),
         completedAt: completedAtByLesson.get(lesson.id) ?? null,
+        estimatedMinutes: lesson.estimatedMinutes,
+        studySeconds: lesson.studyTimes[0]?.seconds ?? 0,
+        filesViewed: lesson.files.filter((f) => f.views.length > 0).length,
+        filesTotal: lesson.files.length,
       }));
 
       const completedLessons = lessonDtos.filter((l) => l.isCompleted).length;
@@ -306,6 +329,8 @@ export class StudentsService {
         nextLessonTitle: next?.title ?? null,
         lastActivityAt:
           activity.length > 0 ? new Date(Math.max(...activity.map((d) => d.getTime()))) : null,
+        studySeconds: lessonDtos.reduce((sum, l) => sum + l.studySeconds, 0),
+        certificateSerial: certificates.find((c) => c.courseId === course.id)?.serial ?? null,
         lessons: lessonDtos,
         assessments: assessmentDtos,
       };
@@ -358,11 +383,19 @@ export class StudentsService {
       type: StudentProgressCourseAssessmentDto['type'];
       passPercent: number;
     },
-    myAttempts: AttemptStanding[],
+    myAttempts: (AttemptStanding & StudentProgressAttemptDto)[],
   ): StudentProgressCourseAssessmentDto {
     const standing = computeAssessmentStanding(myAttempts);
 
     return {
+      attempts: myAttempts.map((a) => ({
+        attemptNumber: a.attemptNumber,
+        status: a.status,
+        scorePercent: a.scorePercent,
+        startedAt: a.startedAt,
+        submittedAt: a.submittedAt,
+        identityConfirmedAt: a.identityConfirmedAt,
+      })),
       id: assessment.id,
       title: assessment.title,
       type: assessment.type,

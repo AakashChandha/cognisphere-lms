@@ -76,6 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastName: result.user.lastName,
       roles: result.user.roles,
       mustChangePassword: result.user.mustChangePassword,
+      needsSignature: result.user.needsSignature,
     };
     setUser(authenticatedUser);
     return authenticatedUser;

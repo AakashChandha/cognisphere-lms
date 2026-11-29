@@ -3,7 +3,17 @@
 Read this at the start of every session. Update it at the end of every session (`/wrap-up`).
 Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session log** is append-only and dated.
 
-## Current state (as of 17 Oct 2026)
+## Current state (as of 29 Nov 2026)
+
+- **Batch 6 (29 Nov, uncommitted, branch `feature/course-completion-certificate`): lesson quizzes, gated exams, certificates, IOSH audit logging.** Migration `20261129032804_compliance_quizzes_certificates`.
+  - An assessment is a lesson quiz (`lessonId`), a final exam, or a post-course task (`dueDaysAfterCompletion`), each mandatory or optional. All gating rules live in `modules/progress/progress.rules.ts`.
+  - Secure mode: password + declaration to start; an open secure MCQ locks that course's lessons and files until submitted.
+  - Certificates are opt-in per course, issued on first view once all lessons and mandatory assessments are done; drawn as SVG and printed to PDF by the browser (no PDF library).
+  - Study time via 30 s heartbeats; staff progress view shows time, files viewed, every attempt, and exports CSV.
+  - DOCUMENT assessments accept PDF or DOCX (the DOCX form is downloadable, for the IOSH risk assessment).
+  - Verified: API gate test passed, tsc and frontend lint clean, certificate and course page checked in headless Chrome. Not clicked through by a human: tutor forms, exam start screen, CSV export, DOCX upload.
+  - Signatures (migration `*_certificate_signatures`): tutors and admins must draw or upload one before using the app (`/signature`, editable in Profile). A certificate course cannot be published, and no certificate is issued, until the tutor and an admin have signed. The Managing Director is the one admin who ticks "I am the Managing Director" under Profile (only one can hold it); their signature also coordinates courses with no tutor. Until someone does, no certificate course can be published or issued. Certificates keep a copy of both.
+  - Not done: online risk-assessment form, ID-photo or webcam identity checks, per-slide durations, PPT full screen (branch `feature/ppt-fullscreen-view`).
 
 - **Batch 5 (17 Oct, uncommitted): student↔tutor queries and a staff view of one student's progress.** Built by four parallel subagents against a written API contract, then integrated and verified by the orchestrator. Migration `20261017154243_course_queries`.
   - **Queries are Q&A threads** a student raises on a course they are enrolled in, optionally pinned to a lesson. `CourseQuery` + `CourseQueryMessage` (the author is a `User`, so student, tutor and a master stepping in sit in one list). **Status is who the thread is waiting on**: `OPEN` (a tutor), `ANSWERED` (the student), `RESOLVED` (closed). Posting flips it automatically, so neither side sets state by hand. **Only the student resolves, and RESOLVED is final** — further messages are 409, and there is no staff resolve route at all. New module `backend/src/modules/queries/` (11 routes across student/tutor/master); frontend `components/queries/` plus `/student|tutor|master/queries` and `/queries/[id]`. Queries is a nav tab for all three roles.
@@ -57,7 +67,7 @@ Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session
 | Admin privileges | The admin can do everything a tutor can on any course (create, edit, lessons, files, enrol, publish, announcements) and can deactivate a course with a reason; reactivation returns it to draft | User, 17 Oct 2026 ("they can literally do anything in the platform") |
 | Queries | Student-raised Q&A threads on a course, optionally a lesson. Status is who the thread is waiting on (OPEN/ANSWERED/RESOLVED) and flips automatically as each side posts. **Only the student resolves, and that is final** — a resolved thread rejects new messages; raise a new query instead. Tutors see their own courses' threads, masters see all, out-of-scope ids are 404 | User, 17 Oct 2026 |
 | Student progress | A tutor opens a student from the students list and sees per-course lessons, percent and assessment standing, scoped to the tutor's own courses; master sees every course through the same screen | User, 17 Oct 2026 |
-| Assessments | Course-level only. Two kinds: auto-graded MCQ and tutor-graded DOCUMENT upload. Tutor sets the pass % per assessment (default 70). Retries unlimited, best score counts, a pass cannot be retaken **Never gated on course progress** — an assessment can be attempted as soon as it is published, even on an unskippable course with lessons still locked. Students reach them from the course detail page; there is no student assessments tab | User, 17 Oct 2026 |
+| Assessments | Lesson quiz, final or post-course. Two kinds: auto-graded MCQ and tutor-graded DOCUMENT upload. Tutor sets the pass % per assessment (default 70). Retries unlimited, best score counts, a pass cannot be retaken **Gated on progress (changed by user 29 Nov 2026):** final exams open only after every lesson and mandatory quiz is done. Students reach them from the course detail page; there is no student assessments tab | User, 17 Oct 2026 |
 | Lesson completion | A lesson is complete when the student has reached the end of every file attached to it (last PPTX slide, ~95% of a video, a confirmation for PDFs). Deterrent, not DRM | User, 17 Oct 2026 |
 | Study materials | Uploaded files only (no external links), attached to a course, visible to enrolled students in the Materials tab | User, 17 Oct 2026 |
 | File storage model | One `CourseFile` table discriminated by `purpose`, not five tables. Keeps a single upload/stream/delete pipeline; the cost is that every listing query must filter on purpose | Orchestrator, 17 Oct 2026 |
@@ -67,6 +77,8 @@ Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session
 Full write-up: `readme.md` (Architecture Decisions) and the plan page https://claude.ai/artifact/X3XfYcgDESCEnzcBe1ia97.
 
 ## Next steps
+
+0. **Batch 6 follow-ups (29 Nov):** commit the branch; in production the director must sign and tick the box in Profile; fix the 20-second PDF "finished reading" gap; build PPT full screen on `feature/ppt-fullscreen-view`; the tutor marking screen still says "PDF" for Word files; regenerate the demo guide `~/CGS/Cognisphere-New-Features-Guide.pdf` after these. Quiz page badge says "Not started" until reload.
 
 1. **Try batches 4 and 5 in a browser as a human** — the agents could not, and the orchestrator only drove headless Chrome. Worth a real look: the motion (press feedback, dialog/sheet enter and exit, interruption), the PPTX last-slide and MP4 95% view-tracking (headless has no media or voices), the timed MCQ countdown and auto-submit, and the favicon.
 2. **Decide on pdf.js (backlog S-019).** It is now load-bearing: it is the only way to make PDF lesson completion real in unskippable courses. Today a student can mark a PDF read after waiting 20 seconds.
@@ -85,6 +97,13 @@ Full write-up: `readme.md` (Architecture Decisions) and the plan page https://cl
 - Still unanswered from the UX report section 7: modules/units grouping (Q3), tutors seeing each other's courses (Q7), mixed Tutor+Student roles (Q9), tutor "Everyone" announcement scope (Q10), archive visibility (Q11), branding (Q12), "Admin" vs "Master" wording (Q13), 2FA before launch (Q14).
 
 ## Session log
+
+### 2026-11-29
+- Built batch 6 on `feature/course-completion-certificate`: lesson quizzes, gated final exam with exam conditions, certificates with signatures and a chosen Managing Director, audit time/attempt log with CSV. Nothing committed.
+- Verified by scripted API checks, type checks, frontend lint and a browser demo with the user (quiz, exam, certificate, audit view, signatures). Director tick box checked by API only.
+- Fixed during the demo: "Mark complete and continue" opened a lesson still locked by a quiz.
+- Checked in headless Chrome while building the demo guide PDF: signature image upload, Profile signature box, Word form and submission upload, CSV contents. Marking screen viewed, not submitted. Guide course: "Fire Safety Walkthrough" (student progress reset).
+- Dev data: "Demo: Fire Safety Basics" course (tutor.demo assigned, with a scribble test signature).
 
 ### 2026-10-17 (later)
 - Client asked for a query system (student asks the tutor about a course, back and forth, student closes it) and for the tutor's students list to open into that student's progress. Orchestrated again: wrote the schema, migration and a full API contract centrally, then ran **four parallel subagents** (backend queries, backend progress, frontend queries, frontend progress) with file ownership partitioned so nothing collided. Both sides typechecked and linted clean on first integration.

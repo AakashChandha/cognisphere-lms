@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { FileText, ListChecks, Loader2 } from "lucide-react";
@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Form,
   FormControl,
@@ -28,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { assessmentTypeLabel } from "@/components/assessments/assessment-badges";
 import type { AssessmentSummary, AssessmentType } from "@/types/assessment";
+import type { Lesson } from "@/types/lesson";
 
 const assessmentSchema = z.object({
   type: z.enum(["MCQ", "DOCUMENT"]),
@@ -42,6 +44,11 @@ const assessmentSchema = z.object({
   timeLimitMinutes: z
     .union([z.literal(""), z.number().int("Use a whole number of minutes").min(1, "Use at least 1 minute").max(600, "Use 600 minutes or fewer")])
     .optional(),
+  /** "FINAL", "POST_COURSE" or the id of the lesson the quiz follows. */
+  placement: z.string(),
+  dueDays: z.number({ error: "Enter a number of days" }).int().min(1, "Use at least 1 day"),
+  isMandatory: z.boolean(),
+  secureMode: z.boolean(),
 });
 
 export type AssessmentFormValues = z.infer<typeof assessmentSchema>;
@@ -52,12 +59,26 @@ interface AssessmentFormDialogProps {
   /** Null to create, an existing assessment to edit (its type is then fixed). */
   assessment: AssessmentSummary | null;
   isSubmitting: boolean;
+  lessons: Lesson[];
   onSubmit: (values: AssessmentFormValues) => void;
 }
 
+const SWITCHES = [
+  {
+    name: "isMandatory",
+    label: "Mandatory",
+    hint: "Must be passed to move on (ordered courses) and to earn the certificate.",
+  },
+  {
+    name: "secureMode",
+    label: "Exam conditions",
+    hint: "Password and declaration to start; online tests also lock the course until submitted.",
+  },
+] as const;
+
 const TYPE_CHOICES: { type: AssessmentType; icon: typeof ListChecks; blurb: string }[] = [
   { type: "MCQ", icon: ListChecks, blurb: "Questions with options. Marked the moment the student submits." },
-  { type: "DOCUMENT", icon: FileText, blurb: "Hand out a PDF paper; the student uploads answers for you to mark." },
+  { type: "DOCUMENT", icon: FileText, blurb: "Hand out a PDF or Word paper; the student uploads answers for you to mark." },
 ];
 
 export function AssessmentFormDialog({
@@ -65,11 +86,22 @@ export function AssessmentFormDialog({
   onOpenChange,
   assessment,
   isSubmitting,
+  lessons,
   onSubmit,
 }: AssessmentFormDialogProps) {
   const form = useForm<AssessmentFormValues>({
     resolver: zodResolver(assessmentSchema),
-    defaultValues: { type: "MCQ", title: "", instructions: "", passPercent: 70, timeLimitMinutes: "" },
+    defaultValues: {
+      type: "MCQ",
+      title: "",
+      instructions: "",
+      passPercent: 70,
+      timeLimitMinutes: "",
+      placement: "FINAL",
+      dueDays: 14,
+      isMandatory: true,
+      secureMode: false,
+    },
   });
 
   React.useEffect(() => {
@@ -80,8 +112,14 @@ export function AssessmentFormDialog({
       instructions: assessment?.instructions ?? "",
       passPercent: assessment?.passPercent ?? 70,
       timeLimitMinutes: assessment?.timeLimitMinutes ?? "",
+      placement: assessment?.lessonId ?? (assessment?.stage === "POST_COURSE" ? "POST_COURSE" : "FINAL"),
+      dueDays: assessment?.dueDaysAfterCompletion ?? 14,
+      isMandatory: assessment?.isMandatory ?? true,
+      secureMode: assessment?.secureMode ?? false,
     });
   }, [open, assessment, form]);
+
+  const placement = useWatch({ control: form.control, name: "placement" });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -224,6 +262,67 @@ export function AssessmentFormDialog({
                   )}
                 />
               </div>
+
+              <FormField
+                control={form.control}
+                name="placement"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>When it is taken</FormLabel>
+                    <FormControl>
+                      <select className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm" {...field}>
+                        <option value="FINAL">Final exam (after the whole course)</option>
+                        <option value="POST_COURSE">Post-course task (with a deadline)</option>
+                        {lessons.map((lesson) => (
+                          <option key={lesson.id} value={lesson.id}>
+                            Quiz after: {lesson.title}
+                          </option>
+                        ))}
+                      </select>
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              {placement === "POST_COURSE" ? (
+                <FormField
+                  control={form.control}
+                  name="dueDays"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Due (days after course completion)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={field.value}
+                          onChange={(event) => field.onChange(event.target.valueAsNumber)}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : null}
+
+              {SWITCHES.map((option) => (
+                <FormField
+                  key={option.name}
+                  control={form.control}
+                  name={option.name}
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between gap-3">
+                      <div>
+                        <FormLabel>{option.label}</FormLabel>
+                        <FormDescription>{option.hint}</FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              ))}
             </div>
 
             <DialogFooter>

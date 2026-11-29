@@ -5,8 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CourseProgressionMode, FilePurpose, Prisma } from '@prisma/client';
+import { FilePurpose, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ProgressService } from '../progress/progress.service';
 import { CoursesService } from '../courses/courses.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
 import { UpdateLessonDto } from './dto/update-lesson.dto';
@@ -22,16 +23,17 @@ const LESSON_INCLUDE = {
   _count: { select: { files: { where: { purpose: FilePurpose.LESSON_MATERIAL } } } },
 } satisfies Prisma.LessonInclude;
 
-type LessonWithCount = Prisma.LessonGetPayload<{ include: typeof LESSON_INCLUDE }>;
+/** The page beats every 30 s; anything much longer is time away from it. */
+const MAX_HEARTBEAT_GAP_SECONDS = 90;
 
-/** The lesson fields the lock/completion calculation needs. */
-type LessonOrderRow = { id: string; orderIndex: number };
+type LessonWithCount = Prisma.LessonGetPayload<{ include: typeof LESSON_INCLUDE }>;
 
 @Injectable()
 export class LessonsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly coursesService: CoursesService,
+    private readonly progress: ProgressService,
   ) {}
 
   async createForTutor(
@@ -44,7 +46,13 @@ export class LessonsService {
     const orderIndex = dto.orderIndex ?? (await this.prisma.lesson.count({ where: { courseId } }));
 
     const lesson = await this.prisma.lesson.create({
-      data: { courseId, title: dto.title, content: dto.content ?? '', orderIndex },
+      data: {
+        courseId,
+        title: dto.title,
+        content: dto.content ?? '',
+        orderIndex,
+        estimatedMinutes: dto.estimatedMinutes,
+      },
       include: LESSON_INCLUDE,
     });
 
@@ -61,7 +69,12 @@ export class LessonsService {
 
     const updated = await this.prisma.lesson.update({
       where: { id: lessonId },
-      data: { title: dto.title, content: dto.content, orderIndex: dto.orderIndex },
+      data: {
+        title: dto.title,
+        content: dto.content,
+        orderIndex: dto.orderIndex,
+        estimatedMinutes: dto.estimatedMinutes,
+      },
       include: LESSON_INCLUDE,
     });
 
@@ -114,11 +127,12 @@ export class LessonsService {
     await this.coursesService.assertStudentEnrolled(studentUserId, lesson.courseId);
     const student = await this.getStudentOrThrow(studentUserId);
 
+    await this.progress.assertNotInExam(student.id, lesson.courseId);
     const context = await this.loadStudentCourseContext(student.id, lesson.courseId);
     const dto = this.toStudentLessonDto(lesson, context);
 
     if (dto.isLocked) {
-      throw new ForbiddenException('Finish the earlier lessons of this course first');
+      throw new ForbiddenException('Finish the earlier lessons and required quizzes first');
     }
 
     return dto;
@@ -135,10 +149,12 @@ export class LessonsService {
     await this.coursesService.assertStudentEnrolled(studentUserId, lesson.courseId);
     const student = await this.getStudentOrThrow(studentUserId);
 
+    await this.progress.assertNotInExam(student.id, lesson.courseId);
+
     if (completed) {
       if (await this.isLessonLockedForStudent(student.id, lessonId)) {
         throw new ConflictException(
-          'This lesson is locked until every earlier lesson in the course is complete',
+          'This lesson is locked until the earlier lessons and required quizzes are complete',
         );
       }
 
@@ -159,31 +175,31 @@ export class LessonsService {
     }
   }
 
-  /**
-   * True when the course is SEQUENTIAL and some lesson with a lower
-   * `orderIndex` is still not complete for this student. Always false in a
-   * FREE course.
-   */
   async isLessonLockedForStudent(studentId: string, lessonId: string): Promise<boolean> {
-    const lesson = await this.prisma.lesson.findUnique({
-      where: { id: lessonId },
-      select: { courseId: true, orderIndex: true, course: { select: { progressionMode: true } } },
-    });
-    if (!lesson) {
-      throw new NotFoundException('Lesson not found');
-    }
-    if (lesson.course.progressionMode !== CourseProgressionMode.SEQUENTIAL) {
-      return false;
-    }
+    const { courseId } = await this.getLessonOrThrow(lessonId);
+    return (await this.progress.evaluate(studentId, courseId)).lockedLessons.has(lessonId);
+  }
 
-    const earlierIncomplete = await this.prisma.lesson.count({
-      where: {
-        courseId: lesson.courseId,
-        orderIndex: { lt: lesson.orderIndex },
-        completions: { none: { studentId } },
-      },
+  /** Credits study time between two heartbeats; longer gaps mean the student was away. */
+  async recordStudyTime(studentUserId: string, lessonId: string): Promise<void> {
+    const lesson = await this.getLessonOrThrow(lessonId);
+    await this.coursesService.assertStudentEnrolled(studentUserId, lesson.courseId);
+    const { id: studentId } = await this.getStudentOrThrow(studentUserId);
+
+    // Measured against the latest beat on any lesson, so two tabs never count twice.
+    const { _max } = await this.prisma.studyTime.aggregate({
+      where: { studentId },
+      _max: { lastSeenAt: true },
     });
-    return earlierIncomplete > 0;
+    const now = new Date();
+    const gap = _max.lastSeenAt ? Math.round((now.getTime() - _max.lastSeenAt.getTime()) / 1000) : 0;
+    const seconds = gap <= MAX_HEARTBEAT_GAP_SECONDS ? gap : 0;
+
+    await this.prisma.studyTime.upsert({
+      where: { studentId_lessonId: { studentId, lessonId } },
+      create: { studentId, lessonId, seconds },
+      update: { seconds: { increment: seconds }, lastSeenAt: now },
+    });
   }
 
   /**
@@ -249,6 +265,8 @@ export class LessonsService {
     await this.coursesService.assertStudentEnrolled(studentUserId, courseId);
     const student = await this.getStudentOrThrow(studentUserId);
 
+    await this.progress.assertNotInExam(student.id, courseId);
+
     const [lessons, context] = await Promise.all([
       this.prisma.lesson.findMany({
         where: { courseId },
@@ -267,16 +285,12 @@ export class LessonsService {
    * complete, and the lesson files with the student's view state.
    */
   private async loadStudentCourseContext(studentId: string, courseId: string) {
-    const [course, lessons, completions, files, views] = await Promise.all([
+    const [course, progress, completions, files, views] = await Promise.all([
       this.prisma.course.findUnique({
         where: { id: courseId },
-        select: { title: true, progressionMode: true },
+        select: { title: true },
       }),
-      this.prisma.lesson.findMany({
-        where: { courseId },
-        select: { id: true, orderIndex: true },
-        orderBy: { orderIndex: 'asc' },
-      }),
+      this.progress.evaluate(studentId, courseId),
       this.prisma.lessonCompletion.findMany({
         where: { studentId, lesson: { courseId } },
         select: { lessonId: true },
@@ -297,8 +311,7 @@ export class LessonsService {
 
     return {
       courseTitle: course.title,
-      progressionMode: course.progressionMode,
-      lessons: lessons as LessonOrderRow[],
+      locked: progress.lockedLessons,
       completed: new Set(completions.map((c) => c.lessonId)),
       viewed: new Set(views.map((v) => v.fileId)),
       files,
@@ -310,9 +323,7 @@ export class LessonsService {
     context: Awaited<ReturnType<LessonsService['loadStudentCourseContext']>>,
   ): LessonResponseDto {
     const isCompleted = context.completed.has(lesson.id);
-    const isLocked =
-      context.progressionMode === CourseProgressionMode.SEQUENTIAL &&
-      context.lessons.some((l) => l.orderIndex < lesson.orderIndex && !context.completed.has(l.id));
+    const isLocked = context.locked.has(lesson.id);
 
     const files: LessonFileDto[] = context.files
       .filter((f) => f.lessonId === lesson.id)
@@ -332,6 +343,8 @@ export class LessonsService {
 
     return {
       ...this.toResponseDto(lesson),
+      // A locked lesson is listed by title only.
+      ...(isLocked ? { content: '' } : {}),
       completed: isCompleted,
       isCompleted,
       isLocked,
@@ -357,6 +370,7 @@ export class LessonsService {
       title: lesson.title,
       content: lesson.content,
       orderIndex: lesson.orderIndex,
+      estimatedMinutes: lesson.estimatedMinutes,
       filesCount: lesson._count.files,
       createdAt: lesson.createdAt,
       updatedAt: lesson.updatedAt,

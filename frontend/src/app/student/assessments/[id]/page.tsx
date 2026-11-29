@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Loader2, Play, Trophy } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Lock, Play, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ErrorState } from "@/components/shared/error-state";
@@ -26,6 +28,8 @@ export default function StudentTakeAssessmentPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [password, setPassword] = React.useState("");
+  const [declared, setDeclared] = React.useState(false);
   const [attempt, setAttempt] = React.useState<AttemptDetail | null>(null);
 
   const { data: assessment, isLoading, isError, error, refetch } = useQuery({
@@ -35,7 +39,8 @@ export default function StudentTakeAssessmentPage() {
 
   const startMutation = useMutation({
     // The API returns the open attempt instead of creating a second one.
-    mutationFn: () => studentAssessmentsApi.startAttempt(params.id),
+    mutationFn: () =>
+      studentAssessmentsApi.startAttempt(params.id, { password, declarationAccepted: declared }),
     onSuccess: (started) => setAttempt(started),
     onError: (err) =>
       toast.error(err instanceof ApiError ? err.message : "Couldn't start the assessment. Please try again."),
@@ -147,6 +152,22 @@ export default function StudentTakeAssessmentPage() {
     );
   }
 
+  if (assessment.lockReason) {
+    return (
+      <div className="space-y-6">
+        {breadcrumb}
+        {header}
+        <Alert>
+          <Lock className="size-4" />
+          <AlertTitle>Not open yet</AlertTitle>
+          <AlertDescription>{assessment.lockReason}</AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  const needsIdentity = assessment.secureMode && assessment.myStatus !== "IN_PROGRESS";
+
   return (
     <div className="space-y-6">
       {breadcrumb}
@@ -192,7 +213,7 @@ export default function StudentTakeAssessmentPage() {
             <p className="text-sm text-muted-foreground">
               {assessment.type === "MCQ"
                 ? "Answer every question, then submit. You will see your score straight away."
-                : "Read the question paper on screen, write your answers, then upload them as a single PDF."}
+                : "Read the question paper on screen, write your answers, then upload them as a single PDF or Word file."}
               {assessment.timeLimitMinutes
                 ? ` You have ${assessment.timeLimitMinutes} minutes once you begin; answers are submitted automatically when time runs out.`
                 : ""}
@@ -204,7 +225,30 @@ export default function StudentTakeAssessmentPage() {
               <p className="text-sm font-medium text-foreground">Best so far: {assessment.bestScorePercent}%</p>
             ) : null}
           </div>
-          <Button disabled={startMutation.isPending} onClick={() => startMutation.mutate()}>
+          {needsIdentity ? (
+            <div className="max-w-md space-y-3">
+              {assessment.type === "MCQ" ? (
+                <p className="text-sm font-medium text-foreground">
+                  Course content is locked from the moment you start until you submit.
+                </p>
+              ) : null}
+              <Input
+                type="password"
+                autoComplete="current-password"
+                placeholder="Confirm your password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                <Checkbox checked={declared} onCheckedChange={(checked) => setDeclared(checked === true)} />
+                I confirm I am the enrolled delegate and will complete this assessment on my own, without help.
+              </label>
+            </div>
+          ) : null}
+          <Button
+            disabled={startMutation.isPending || (needsIdentity && (!password || !declared))}
+            onClick={() => startMutation.mutate()}
+          >
             {startMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
             {assessment.myStatus === "IN_PROGRESS" ? "Continue" : assessment.myStatus === "FAILED" ? "Start a new attempt" : "Start"}
           </Button>

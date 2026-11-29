@@ -25,6 +25,7 @@ export class LessonResponseDto {
   @ApiProperty() title: string;
   @ApiProperty() content: string;
   @ApiProperty() orderIndex: number;
+  @ApiProperty({ nullable: true }) estimatedMinutes: number | null;
   @ApiProperty() filesCount: number;
   @ApiProperty({ required: false, description: 'Only for students: whether this lesson is complete' })
   completed?: boolean;

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FileUpload } from "@/components/shared/file-upload";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { AssessmentFileViewerDialog } from "@/components/assessments/assessment-file-viewer";
-import { PDF_ACCEPT, PDF_MAX_BYTES, assessmentsApiFor } from "@/lib/api/assessments.api";
+import { DOCUMENT_ACCEPT, PDF_MAX_BYTES, assessmentsApiFor } from "@/lib/api/assessments.api";
 import { formatFileSize } from "@/lib/utils/format";
 import { ApiError } from "@/types/api";
 import type { AssessmentFileRef, AuthoringRole } from "@/types/assessment";
@@ -65,7 +65,7 @@ export function QuestionPaperPanel({
           <FileText className="size-5 shrink-0 text-red-600 dark:text-red-400" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-foreground">{questionPaper.originalName}</p>
-            <p className="text-xs text-muted-foreground">PDF · {formatFileSize(questionPaper.sizeBytes)}</p>
+            <p className="text-xs text-muted-foreground">{formatFileSize(questionPaper.sizeBytes)}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setViewerOpen(true)}>
@@ -92,7 +92,7 @@ export function QuestionPaperPanel({
 
       {!readOnly ? (
         <FileUpload
-          accept={PDF_ACCEPT}
+          accept={DOCUMENT_ACCEPT}
           maxSizeBytes={PDF_MAX_BYTES}
           isUploading={uploadMutation.isPending}
           progress={progress}
@@ -104,7 +104,7 @@ export function QuestionPaperPanel({
       ) : null}
       {!readOnly ? (
         <p className="text-xs text-muted-foreground">
-          PDF only. Uploading a new paper replaces the current one. Students can read it but never download it.
+          PDF (read on screen) or Word .docx (students download and fill it in). A new upload replaces the current one.
         </p>
       ) : null}
 

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AssessmentType } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
+import { IsEnum, IsBoolean, IsInt, IsOptional, IsString, Max, IsUUID, Min, MinLength } from 'class-validator';
 
 export class CreateAssessmentDto {
   @ApiProperty({
@@ -32,4 +32,25 @@ export class CreateAssessmentDto {
   @IsInt()
   @Min(1)
   timeLimitMinutes?: number;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Lesson this quiz follows' })
+  @IsOptional()
+  @IsUUID()
+  lessonId?: string | null;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  isMandatory?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  secureMode?: boolean;
+
+  @ApiPropertyOptional({ nullable: true, minimum: 1, description: 'Makes this a post-course task' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  dueDaysAfterCompletion?: number | null;
 }

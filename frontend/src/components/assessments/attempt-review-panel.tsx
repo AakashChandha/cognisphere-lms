@@ -172,7 +172,7 @@ function GradeForm({
       <div className="space-y-1">
         <h2 className="text-base font-semibold text-foreground">{isGraded ? "Update the mark" : "Mark this submission"}</h2>
         <p className="text-sm text-muted-foreground">
-          Read the PDF above, then record the outcome. Feedback is required — it is the only thing the student gets
+          Read the file above, then record the outcome. Feedback is required — it is the only thing the student gets
           back besides a result.
         </p>
       </div>

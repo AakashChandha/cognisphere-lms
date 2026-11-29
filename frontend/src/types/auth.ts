@@ -12,6 +12,8 @@ export interface User {
   avatarUrl: string | null;
   isActive: boolean;
   mustChangePassword: boolean;
+  /** Tutors and admins without a certificate signature yet. */
+  needsSignature: boolean;
   roles: AppRole[];
   createdAt: string;
 }
@@ -44,4 +46,6 @@ export interface AuthenticatedUser {
   roles: AppRole[];
   /** True until the user replaces an admin-issued temporary password. */
   mustChangePassword: boolean;
+  /** Tutors and admins without a certificate signature yet. */
+  needsSignature: boolean;
 }

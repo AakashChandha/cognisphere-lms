@@ -18,6 +18,8 @@ import { StorageModule } from './modules/storage/storage.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { CourseFilesModule } from './modules/course-files/course-files.module';
+import { ProgressModule } from './modules/progress/progress.module';
+import { CertificatesModule } from './modules/certificates/certificates.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { QueriesModule } from './modules/queries/queries.module';
 import { AnnouncementsModule } from './modules/announcements/announcements.module';
@@ -36,6 +38,8 @@ import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
     }),
 
     // Feature modules (Clean Architecture: controllers -> services -> Prisma)
+    ProgressModule,
+    CertificatesModule,
     HealthModule,
     AuthModule,
     UsersModule,
