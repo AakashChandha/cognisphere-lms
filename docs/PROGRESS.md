@@ -5,6 +5,8 @@ Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session
 
 ## Current state (as of 29 Nov 2026)
 
+- **Deployed to production 29 Nov: commit `11bd12e`.** Health ok, three migrations applied, row counts unchanged; DB copy taken first (`/home/ubuntu/pre-deploy-20261129-0951.sql.gz`). SSH works with `~/.ssh/lightsail-lms.pem` (the `lms-prod` key in DEPLOYMENT.md is refused). Pending in production: signatures + Managing Director tick; the 3 published IOSH Managing Safely assessments are now mandatory final exams until re-placed.
+
 - **Batch 6 (29 Nov, merged to `main`): lesson quizzes, gated exams, certificates, IOSH audit logging.** Migration `20261129032804_compliance_quizzes_certificates`.
   - An assessment is a lesson quiz (`lessonId`), a final exam, or a post-course task (`dueDaysAfterCompletion`), each mandatory or optional. All gating rules live in `modules/progress/progress.rules.ts`.
   - Secure mode: password + declaration to start; an open secure MCQ locks that course's lessons and files until submitted.
