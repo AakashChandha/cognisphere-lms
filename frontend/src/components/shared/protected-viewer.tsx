@@ -51,8 +51,9 @@ export function ProtectedViewer({ pager, children }: { pager?: Pager; children: 
         pagerRef.current?.onNext();
       }
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    // Capture phase: dialogs stop arrow keys from bubbling up to the window.
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [canPage]);
 
   React.useEffect(() => {
