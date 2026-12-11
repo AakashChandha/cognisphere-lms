@@ -3,7 +3,6 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight, Maximize, Minimize } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ViewerWatermark } from "@/components/shared/viewer-watermark";
 import { useFullscreen } from "@/hooks/use-fullscreen";
 
 interface Pager {
@@ -21,9 +20,8 @@ interface Pager {
 
 /**
  * The frame every course-material viewer sits in: a full-screen button, an
- * optional Previous/Next bar with arrow keys, and the copy deterrents (the
- * watermark, no right-click menu, no text selection, nothing when printed).
- * The watermark sits inside the element that goes full screen, so it stays.
+ * optional Previous/Next bar with arrow keys, and the copy deterrents (no
+ * right-click menu, no text selection, nothing when printed).
  */
 export function ProtectedViewer({ pager, children }: { pager?: Pager; children: React.ReactNode }) {
   const { ref, isActive, isSupported, toggle } = useFullscreen<HTMLDivElement>();
@@ -110,8 +108,6 @@ export function ProtectedViewer({ pager, children }: { pager?: Pager; children: 
           </Button>
         </div>
       ) : null}
-
-      <ViewerWatermark />
     </div>
   );
 }

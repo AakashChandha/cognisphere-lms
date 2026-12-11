@@ -189,7 +189,7 @@ function VideoPreviewPane({
       <div className="flex max-h-[75dvh] min-h-[40vh] flex-1 items-center justify-center bg-black sm:min-h-[60vh] [:fullscreen_&]:max-h-none">
         {/* preload="metadata" fetches only the header, so the first frame and
             duration appear without downloading the whole file. The player's own
-            full-screen button is hidden: the frame's button keeps the watermark. */}
+            full-screen button is hidden so the frame's button is the only one. */}
         <video
           src={src}
           title={title}
