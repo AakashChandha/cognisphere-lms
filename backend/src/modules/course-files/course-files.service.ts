@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CourseStatus, FilePurpose, Prisma, RoleName } from '@prisma/client';
+import { CourseStatus, FilePurpose, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppConfigService } from '../../config/app-config.service';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
@@ -14,11 +14,11 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { ProgressService } from '../progress/progress.service';
 import { CoursesService } from '../courses/courses.service';
 import { LessonsService } from '../lessons/lessons.service';
-import { IStorageService, STORAGE_SERVICE } from '../storage/storage.interface';
+import { IStorageService, STORAGE_SERVICE, UploadFileArgs } from '../storage/storage.interface';
 import { LocalStorageService } from '../storage/local-storage.service';
 import { StreamTokenService } from '../storage/stream-token.service';
 import { CourseFileResponseDto } from './dto/course-file-response.dto';
-import { FileStreamUrlDto } from './dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { StudyMaterialResponseDto } from './dto/study-material-response.dto';
 import { QueryStudyMaterialDto } from './dto/query-study-material.dto';
 import { UploadStudyMaterialDto } from './dto/upload-study-material.dto';
@@ -43,14 +43,6 @@ type StudyMaterialWithRelations = Prisma.CourseFileGetPayload<{ include: typeof 
  * showing other people's paperwork.
  */
 const LESSON_MATERIAL_ONLY = { purpose: FilePurpose.LESSON_MATERIAL } as const;
-
-export interface UploadFileArgs {
-  /** Where Multer streamed the upload to (inside the storage volume). */
-  tempPath: string;
-  originalName: string;
-  mimeType: string;
-  sizeBytes: number;
-}
 
 /**
  * Students can only ever *view* material in the browser (no downloads), so
@@ -98,21 +90,9 @@ export class CourseFilesService {
     lessonId: string | undefined,
     file: UploadFileArgs,
   ): Promise<CourseFileResponseDto> {
-    // Multer has already written the upload to disk. Whatever fails below,
-    // the temp file must not be left behind on the volume.
-    let storageKey: string | undefined;
-    try {
+    const storageKey = await this.localStorage.storeOrDiscard(file, async () => {
       await this.coursesService.assertTutorOwnsCourse(tutorUserId, courseId);
-
-      if (file.sizeBytes > this.config.storage.maxFileSizeBytes) {
-        throw new BadRequestException('File exceeds the maximum allowed size');
-      }
-
-      if (!isAllowedUploadType(file.originalName, file.mimeType)) {
-        throw new BadRequestException(
-          'Only PDF, PowerPoint (.pptx) and MP4 video can be uploaded, because students view material in the browser.',
-        );
-      }
+      this.assertMaterialFile(file);
 
       if (lessonId) {
         const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId } });
@@ -120,17 +100,8 @@ export class CourseFilesService {
           throw new BadRequestException('Lesson does not belong to this course');
         }
       }
-
-      ({ storageKey } = await this.storage.upload({
-        tempPath: file.tempPath,
-        originalName: file.originalName,
-        mimeType: file.mimeType,
-        folder: `courses/${courseId}`,
-      }));
-    } catch (error) {
-      await this.localStorage.discardTemp(file.tempPath);
-      throw error;
-    }
+      return `courses/${courseId}`;
+    });
 
     const record = await this.prisma.courseFile.create({
       data: {
@@ -154,38 +125,8 @@ export class CourseFilesService {
     userId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResult<CourseFileResponseDto>> {
-    let courseFilter: Prisma.CourseFileWhereInput = {};
-    if (!(await this.isMaster(userId))) {
-      const tutor = await this.prisma.tutor.findUnique({ where: { userId } });
-      if (!tutor) {
-        throw new NotFoundException('Tutor profile not found');
-      }
-      courseFilter = { course: { tutorId: tutor.id } };
-    }
-
-    const where: Prisma.CourseFileWhereInput = {
-      ...LESSON_MATERIAL_ONLY,
-      ...courseFilter,
-      ...(query.search ? { originalName: { contains: query.search, mode: 'insensitive' } } : {}),
-    };
-
-    const [files, totalItems] = await Promise.all([
-      this.prisma.courseFile.findMany({
-        where,
-        include: FILE_INCLUDE,
-        orderBy: { createdAt: 'desc' },
-        skip: query.skip,
-        take: query.take,
-      }),
-      this.prisma.courseFile.count({ where }),
-    ]);
-
-    return buildPaginatedResult(
-      files.map((f) => this.toResponseDto(f, 'TUTOR')),
-      totalItems,
-      query.page,
-      query.pageSize,
-    );
+    const scope = await this.coursesService.staffCourseScope(userId);
+    return this.paginateFiles({ course: scope }, query, 'TUTOR');
   }
 
   async findAllForStudent(
@@ -197,28 +138,10 @@ export class CourseFilesService {
       throw new NotFoundException('Student profile not found');
     }
 
-    const where: Prisma.CourseFileWhereInput = {
-      ...LESSON_MATERIAL_ONLY,
-      course: { status: CourseStatus.PUBLISHED, enrollments: { some: { studentId: student.id } } },
-      ...(query.search ? { originalName: { contains: query.search, mode: 'insensitive' } } : {}),
-    };
-
-    const [files, totalItems] = await Promise.all([
-      this.prisma.courseFile.findMany({
-        where,
-        include: FILE_INCLUDE,
-        orderBy: { createdAt: 'desc' },
-        skip: query.skip,
-        take: query.take,
-      }),
-      this.prisma.courseFile.count({ where }),
-    ]);
-
-    return buildPaginatedResult(
-      files.map((f) => this.toResponseDto(f, 'STUDENT')),
-      totalItems,
-      query.page,
-      query.pageSize,
+    return this.paginateFiles(
+      { course: { status: CourseStatus.PUBLISHED, enrollments: { some: { studentId: student.id } } } },
+      query,
+      'STUDENT',
     );
   }
 
@@ -228,7 +151,7 @@ export class CourseFilesService {
     query: PaginationQueryDto,
   ): Promise<PaginatedResult<CourseFileResponseDto>> {
     await this.coursesService.assertTutorOwnsCourse(tutorUserId, courseId, { forRead: true });
-    return this.paginateForCourse(courseId, query, 'TUTOR');
+    return this.paginateFiles({ courseId }, query, 'TUTOR');
   }
 
   async findAllForCourseForStudent(
@@ -237,14 +160,14 @@ export class CourseFilesService {
     query: PaginationQueryDto,
   ): Promise<PaginatedResult<CourseFileResponseDto>> {
     await this.coursesService.assertStudentEnrolled(studentUserId, courseId);
-    return this.paginateForCourse(courseId, query, 'STUDENT');
+    return this.paginateFiles({ courseId }, query, 'STUDENT');
   }
 
   async findAllForCourseForMaster(
     courseId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResult<CourseFileResponseDto>> {
-    return this.paginateForCourse(courseId, query, 'MASTER');
+    return this.paginateFiles({ courseId }, query, 'MASTER');
   }
 
   async getForMaster(fileId: string): Promise<CourseFileWithCourse> {
@@ -256,14 +179,15 @@ export class CourseFilesService {
     return this.signStreamUrl(masterUserId, file.id);
   }
 
-  private async paginateForCourse(
-    courseId: string,
+  /** Lesson material matching `filter` (and the search box), newest first. */
+  private async paginateFiles(
+    filter: Prisma.CourseFileWhereInput,
     query: PaginationQueryDto,
     role: FileViewerRole,
   ): Promise<PaginatedResult<CourseFileResponseDto>> {
     const where: Prisma.CourseFileWhereInput = {
+      ...filter,
       ...LESSON_MATERIAL_ONLY,
-      courseId,
       ...(query.search ? { originalName: { contains: query.search, mode: 'insensitive' } } : {}),
     };
 
@@ -335,6 +259,7 @@ export class CourseFilesService {
       throw new NotFoundException('File not found');
     }
     await this.coursesService.assertStudentEnrolled(studentUserId, file.courseId);
+    await this.assertOpenToStudent(studentUserId, file);
     return file;
   }
 
@@ -345,7 +270,6 @@ export class CourseFilesService {
    */
   async createStreamUrlForStudent(studentUserId: string, fileId: string): Promise<FileStreamUrlDto> {
     const file = await this.getForStudentDownload(studentUserId, fileId);
-    await this.assertOpenToStudent(studentUserId, file);
     return this.signStreamUrl(studentUserId, file.id);
   }
 
@@ -369,30 +293,11 @@ export class CourseFilesService {
     file: UploadFileArgs,
     role: FileViewerRole = 'TUTOR',
   ): Promise<StudyMaterialResponseDto> {
-    let storageKey: string | undefined;
-    try {
+    const storageKey = await this.localStorage.storeOrDiscard(file, async () => {
       await this.coursesService.assertTutorOwnsCourse(actorUserId, courseId);
-
-      if (file.sizeBytes > this.config.storage.maxFileSizeBytes) {
-        throw new BadRequestException('File exceeds the maximum allowed size');
-      }
-
-      if (!isAllowedUploadType(file.originalName, file.mimeType)) {
-        throw new BadRequestException(
-          'Only PDF, PowerPoint (.pptx) and MP4 video can be uploaded, because students view material in the browser.',
-        );
-      }
-
-      ({ storageKey } = await this.storage.upload({
-        tempPath: file.tempPath,
-        originalName: file.originalName,
-        mimeType: file.mimeType,
-        folder: `courses/${courseId}/study-materials`,
-      }));
-    } catch (error) {
-      await this.localStorage.discardTemp(file.tempPath);
-      throw error;
-    }
+      this.assertMaterialFile(file);
+      return `courses/${courseId}/study-materials`;
+    });
 
     const record = await this.prisma.courseFile.create({
       data: {
@@ -419,19 +324,12 @@ export class CourseFilesService {
     query: QueryStudyMaterialDto,
     role: FileViewerRole = 'TUTOR',
   ): Promise<PaginatedResult<StudyMaterialResponseDto>> {
-    let courseFilter: Prisma.CourseFileWhereInput = {};
-    if (!(await this.isMaster(actorUserId))) {
-      const tutor = await this.prisma.tutor.findUnique({ where: { userId: actorUserId } });
-      if (!tutor) {
-        throw new NotFoundException('Tutor profile not found');
-      }
-      courseFilter = { course: { tutorId: tutor.id } };
-    }
+    const scope = await this.coursesService.staffCourseScope(actorUserId);
 
     return this.paginateStudyMaterials(
       {
         purpose: FilePurpose.STUDY_MATERIAL,
-        ...courseFilter,
+        course: scope,
         ...(query.courseId ? { courseId: query.courseId } : {}),
         ...this.studyMaterialSearch(query.search),
       },
@@ -529,8 +427,7 @@ export class CourseFilesService {
     courseId: string,
     file: UploadFileArgs,
   ): Promise<CourseThumbnailResponseDto> {
-    let storageKey: string | undefined;
-    try {
+    const storageKey = await this.localStorage.storeOrDiscard(file, async () => {
       await this.coursesService.assertTutorOwnsCourse(actorUserId, courseId);
 
       if (!ALLOWED_IMAGE_MIME_TYPES.has((file.mimeType || '').toLowerCase())) {
@@ -540,17 +437,8 @@ export class CourseFilesService {
       if (file.sizeBytes > MAX_THUMBNAIL_BYTES) {
         throw new BadRequestException('A cover image may not be larger than 5 MB');
       }
-
-      ({ storageKey } = await this.storage.upload({
-        tempPath: file.tempPath,
-        originalName: file.originalName,
-        mimeType: file.mimeType,
-        folder: `courses/${courseId}/thumbnails`,
-      }));
-    } catch (error) {
-      await this.localStorage.discardTemp(file.tempPath);
-      throw error;
-    }
+      return `courses/${courseId}/thumbnails`;
+    });
 
     const created = await this.prisma.courseFile.create({
       data: {
@@ -714,11 +602,16 @@ export class CourseFilesService {
     return file;
   }
 
-  private async isMaster(userId: string): Promise<boolean> {
-    const count = await this.prisma.userRole.count({
-      where: { userId, role: { name: RoleName.MASTER } },
-    });
-    return count > 0;
+  /** Lesson material and study materials share the same size and type rules. */
+  private assertMaterialFile(file: UploadFileArgs): void {
+    if (file.sizeBytes > this.config.storage.maxFileSizeBytes) {
+      throw new BadRequestException('File exceeds the maximum allowed size');
+    }
+    if (!isAllowedUploadType(file.originalName, file.mimeType)) {
+      throw new BadRequestException(
+        'Only PDF, PowerPoint (.pptx) and MP4 video can be uploaded, because students view material in the browser.',
+      );
+    }
   }
 
   private toStudyMaterialDto(

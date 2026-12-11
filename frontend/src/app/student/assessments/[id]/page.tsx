@@ -21,7 +21,7 @@ import {
 } from "@/components/assessments/assessment-badges";
 import { studentAssessmentsApi } from "@/lib/api/assessments.api";
 import { pluralize } from "@/lib/utils/format";
-import { ApiError } from "@/types/api";
+import { ApiError, apiErrorMessage } from "@/types/api";
 import type { AttemptDetail } from "@/types/assessment";
 
 export default function StudentTakeAssessmentPage() {
@@ -43,7 +43,7 @@ export default function StudentTakeAssessmentPage() {
       studentAssessmentsApi.startAttempt(params.id, { password, declarationAccepted: declared }),
     onSuccess: (started) => setAttempt(started),
     onError: (err) =>
-      toast.error(err instanceof ApiError ? err.message : "Couldn't start the assessment. Please try again."),
+      toast.error(apiErrorMessage(err, "Couldn't start the assessment. Please try again.")),
   });
 
   function invalidate() {

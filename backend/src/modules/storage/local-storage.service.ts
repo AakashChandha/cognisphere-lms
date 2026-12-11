@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import { join, extname, resolve } from 'path';
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service';
-import { IStorageService, StoredFileRef, UploadFileInput } from './storage.interface';
+import { IStorageService, StoredFileRef, UploadFileArgs, UploadFileInput } from './storage.interface';
 
 /**
  * Local filesystem implementation of `IStorageService`, used for the
@@ -70,6 +70,22 @@ export class LocalStorageService implements IStorageService {
   async discardTemp(tempPath: string | undefined): Promise<void> {
     if (!tempPath) return;
     await fs.rm(tempPath, { force: true });
+  }
+
+  /**
+   * Runs `prepare` (access and file checks, returning the target folder), then
+   * stores the upload. If either step fails the temp file is removed, so a
+   * rejected upload never stays behind on the volume.
+   */
+  async storeOrDiscard(file: UploadFileArgs, prepare: () => Promise<string> | string): Promise<string> {
+    try {
+      const folder = await prepare();
+      const { storageKey } = await this.upload({ ...file, folder });
+      return storageKey;
+    } catch (error) {
+      await this.discardTemp(file.tempPath);
+      throw error;
+    }
   }
 
   resolveAbsolutePath(storageKey: string): string {

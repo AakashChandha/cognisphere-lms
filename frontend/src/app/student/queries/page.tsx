@@ -7,17 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MessagesSquare, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -28,22 +21,18 @@ import { studentCoursesApi } from "@/lib/api/courses.api";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatRelativeTime, pluralize } from "@/lib/utils/format";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 import type { CreateQueryPayload, QueryStatus, QuerySummary } from "@/types/query";
 
 const ALL_STATUSES = "ALL";
 const ALL_COURSES = "ALL";
 
-const STATUS_FILTERS: { value: string; label: string }[] = [
-  { value: ALL_STATUSES, label: "All questions" },
-  { value: "ANSWERED", label: "Answered — read the reply" },
-  { value: "OPEN", label: "Open — waiting for a tutor" },
-  { value: "RESOLVED", label: "Resolved" },
-];
-
-const STATUS_ITEMS: Record<string, string> = Object.fromEntries(
-  STATUS_FILTERS.map((filter) => [filter.value, filter.label]),
-);
+const STATUS_ITEMS: Record<string, string> = {
+  [ALL_STATUSES]: "All questions",
+  ANSWERED: "Answered — read the reply",
+  OPEN: "Open — waiting for a tutor",
+  RESOLVED: "Resolved",
+};
 
 /**
  * The student's own questions, newest activity first, plus the one place they
@@ -96,7 +85,7 @@ export default function StudentQueriesPage() {
       router.push(`/student/queries/${created.id}`);
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't send your question. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't send your question. Please try again.")),
   });
 
   const isFiltered = !!search || status !== ALL_STATUSES || courseFilter !== ALL_COURSES;
@@ -118,56 +107,27 @@ export default function StudentQueriesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <SearchInput value={search} onChange={setSearch} placeholder="Search your questions" />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="student-queries-status" className="text-xs text-muted-foreground">
-            Status
-          </Label>
-          <Select
-            items={STATUS_ITEMS}
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value ?? ALL_STATUSES);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger id="student-queries-status" className="w-full sm:w-60">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_FILTERS.map((filter) => (
-                <SelectItem key={filter.value} value={filter.value}>
-                  {filter.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterSelect
+          label="Status"
+          items={STATUS_ITEMS}
+          value={status}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+          className="w-full sm:w-60"
+        />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="student-queries-course" className="text-xs text-muted-foreground">
-            Course
-          </Label>
-          <Select
-            items={courseItems}
-            value={courseFilter}
-            onValueChange={(value) => {
-              setCourseFilter(value ?? ALL_COURSES);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger id="student-queries-course" className="w-full sm:w-72">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_COURSES}>All courses</SelectItem>
-              {courses.map((course) => (
-                <SelectItem key={course.id} value={course.id}>
-                  {course.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterSelect
+          label="Course"
+          items={courseItems}
+          value={courseFilter}
+          onChange={(value) => {
+            setCourseFilter(value);
+            setPage(1);
+          }}
+          className="w-full sm:w-72"
+        />
       </div>
 
       {isError ? (

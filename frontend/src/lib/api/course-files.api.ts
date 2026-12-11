@@ -25,10 +25,11 @@ export async function getFileStreamUrl(file: PreviewFile): Promise<FileStreamUrl
 }
 
 /** Authenticated fetch of a course file as a Blob (PPTX preview needs the bytes in memory). */
-export async function fetchFileBlob(url: string): Promise<Blob> {
+export async function fetchFileBlob(url: string, signal?: AbortSignal): Promise<Blob> {
   const response = await apiClient.get<Blob>(toRelativeApiUrl(url), {
     responseType: "blob",
     timeout: 120_000,
+    signal,
   });
   return response.data;
 }
@@ -38,23 +39,18 @@ export async function fetchFileBlob(url: string): Promise<Blob> {
  * authenticated `downloadUrl`; anything else is read through its signed
  * stream URL, which carries its own token and needs no header.
  */
-export async function fetchPreviewBytes(file: PreviewFile): Promise<ArrayBuffer> {
+export async function fetchPreviewBytes(file: PreviewFile, signal?: AbortSignal): Promise<ArrayBuffer> {
   if (file.downloadUrl) {
-    const blob = await fetchFileBlob(file.downloadUrl);
+    const blob = await fetchFileBlob(file.downloadUrl, signal);
     return blob.arrayBuffer();
   }
   const { url } = await getFileStreamUrl(file);
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`Failed to load the file (${response.status})`);
   return response.arrayBuffer();
 }
 
 export const tutorFilesApi = {
-  listAll(params: PaginationQuery) {
-    return unwrapPaginated(
-      apiClient.get<ApiEnvelope<CourseFile[]>>("/tutor/files", { params: cleanParams(params) }),
-    );
-  },
   listForCourse(courseId: string, params: PaginationQuery = {}) {
     return unwrapPaginated(
       apiClient.get<ApiEnvelope<CourseFile[]>>(`/tutor/courses/${courseId}/files`, {
@@ -103,15 +99,5 @@ export const studentFilesApi = {
    */
   markViewed(fileId: string) {
     return unwrap(apiClient.post<ApiEnvelope<FileViewedResult>>(`/student/files/${fileId}/viewed`));
-  },
-};
-
-export const masterFilesApi = {
-  listForCourse(courseId: string, params: PaginationQuery = {}) {
-    return unwrapPaginated(
-      apiClient.get<ApiEnvelope<CourseFile[]>>(`/master/courses/${courseId}/files`, {
-        params: cleanParams(params),
-      }),
-    );
   },
 };

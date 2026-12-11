@@ -30,7 +30,7 @@ import { AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { FileStreamUrlDto } from '../course-files/dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { AssessmentsService } from './assessments.service';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
@@ -40,11 +40,12 @@ import { GradeAttemptDto } from './dto/grade-attempt.dto';
 import { QueryAttemptsDto } from './dto/query-attempts.dto';
 import { AssessmentSummaryDto } from './dto/assessment-response.dto';
 import { AttemptSummaryDto } from './dto/attempt-response.dto';
+import { toUploadArgs } from '../storage/storage.interface';
 
 /**
  * Assessment authoring and review for a tutor on their own courses. The
- * Master twin (`master-assessments.controller.ts`) mounts the very same
- * service calls under `/master`; ownership is bypassed for MASTER inside
+ * Master twin (`master-assessments.controller.ts`) inherits these routes
+ * under `/master`; ownership is bypassed for MASTER inside
  * `CoursesService.assertTutorOwnsCourse`, so there is no second rule set.
  */
 @ApiTags('Tutors')
@@ -258,12 +259,7 @@ export class TutorAssessmentsController {
       throw new BadRequestException('No file was uploaded');
     }
 
-    const paper = await this.assessments.uploadQuestionPaper(user.id, id, {
-      tempPath: file.path,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-    });
+    const paper = await this.assessments.uploadQuestionPaper(user.id, id, toUploadArgs(file));
 
     await this.auditLog.record({
       actorId: user.id,

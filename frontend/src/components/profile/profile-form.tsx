@@ -22,7 +22,7 @@ import { profileApi } from "@/lib/api/profile.api";
 import { useAuth } from "@/lib/auth/auth-context";
 import type { AppRole } from "@/types/auth";
 import type { Profile } from "@/types/people";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 const profileSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -64,7 +64,7 @@ export function ProfileForm({ role, profile, showExpertise = false, showBio = tr
       toast.success("Profile updated");
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : "Failed to update profile");
+      toast.error(apiErrorMessage(error, "Failed to update profile"));
     },
   });
 

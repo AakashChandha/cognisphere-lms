@@ -27,7 +27,7 @@ import type { Request } from 'express';
 import { AuditAction } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AppRole } from '../../common/constants/roles.constant';
+import { AppRole, staffRoleOf } from '../../common/constants/roles.constant';
 import { AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { AuditLogService } from '../audit-logs/audit-log.service';
@@ -36,12 +36,14 @@ import { StudyMaterialResponseDto } from './dto/study-material-response.dto';
 import { QueryStudyMaterialDto } from './dto/query-study-material.dto';
 import { UploadStudyMaterialDto } from './dto/upload-study-material.dto';
 import { UpdateStudyMaterialDto } from './dto/update-study-material.dto';
-import { FileStreamUrlDto } from './dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
+import { toUploadArgs } from '../storage/storage.interface';
 
 /**
  * Study materials are the reference library of a course (books, standards,
  * past papers) as opposed to the files attached to a lesson. A Master may
- * call these routes for any course; a tutor only for their own.
+ * call these routes for any course; a tutor only for their own. The Master
+ * twin (`master-study-materials.controller.ts`) inherits them under `/master`.
  */
 @ApiTags('Tutors')
 @ApiBearerAuth('access-token')
@@ -57,7 +59,7 @@ export class TutorStudyMaterialsController {
   @ApiOperation({ summary: "List study materials across the tutor's courses" })
   @ApiPaginatedResponse(StudyMaterialResponseDto)
   findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: QueryStudyMaterialDto) {
-    return this.filesService.findAllStudyMaterialsForStaff(user.id, query);
+    return this.filesService.findAllStudyMaterialsForStaff(user.id, query, staffRoleOf(user.roles));
   }
 
   @Post('courses/:courseId/study-materials')
@@ -86,12 +88,13 @@ export class TutorStudyMaterialsController {
       throw new BadRequestException('No file was uploaded');
     }
 
-    const material = await this.filesService.uploadStudyMaterial(user.id, courseId, dto, {
-      tempPath: file.path,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-    });
+    const material = await this.filesService.uploadStudyMaterial(
+      user.id,
+      courseId,
+      dto,
+      toUploadArgs(file),
+      staffRoleOf(user.roles),
+    );
 
     await this.auditLog.record({
       actorId: user.id,
@@ -112,7 +115,7 @@ export class TutorStudyMaterialsController {
     @Body() dto: UpdateStudyMaterialDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const material = await this.filesService.updateStudyMaterial(user.id, id, dto);
+    const material = await this.filesService.updateStudyMaterial(user.id, id, dto, staffRoleOf(user.roles));
     return { message: 'Study material updated successfully', data: material };
   }
 

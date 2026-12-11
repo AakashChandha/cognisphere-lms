@@ -22,10 +22,6 @@ export interface AppConfig {
     ttlSeconds: number;
     limit: number;
   };
-  masterSeed: {
-    email?: string;
-    password?: string;
-  };
 }
 
 export default (): AppConfig => ({
@@ -53,9 +49,5 @@ export default (): AppConfig => ({
   throttle: {
     ttlSeconds: Number(process.env.THROTTLE_TTL_SECONDS ?? 60),
     limit: Number(process.env.THROTTLE_LIMIT ?? 120),
-  },
-  masterSeed: {
-    email: process.env.MASTER_SEED_EMAIL,
-    password: process.env.MASTER_SEED_PASSWORD,
   },
 });

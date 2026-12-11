@@ -42,8 +42,4 @@ export class AppConfigService {
   get throttle(): AppConfig['throttle'] {
     return this.configService.get('throttle', { infer: true });
   }
-
-  get masterSeed(): AppConfig['masterSeed'] {
-    return this.configService.get('masterSeed', { infer: true });
-  }
 }

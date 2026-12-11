@@ -1,11 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { IStorageService, STORAGE_SERVICE } from '../storage/storage.interface';
 import { hashValue } from '../../common/utils/hash.util';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
@@ -39,7 +41,10 @@ export function needsSignature(user: UserWithRoles): boolean {
  */
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(STORAGE_SERVICE) private readonly storage: IStorageService,
+  ) {}
 
   async findByEmail(email: string): Promise<UserWithRoles | null> {
     return this.prisma.user.findUnique({
@@ -141,7 +146,16 @@ export class UsersService {
   async remove(id: string, actorId?: string): Promise<void> {
     const target = await this.findByIdOrThrow(id);
     await this.assertCanDeactivate(target, actorId);
+    // The cascade removes a student's submission rows but not the files, so
+    // collect them first and delete them from disk once the user is gone.
+    const files = await this.prisma.courseFile.findMany({
+      where: { attempt: { student: { userId: id } } },
+      select: { storageKey: true },
+    });
     await this.prisma.user.delete({ where: { id } });
+    for (const file of files) {
+      await this.storage.delete(file.storageKey);
+    }
   }
 
   /**

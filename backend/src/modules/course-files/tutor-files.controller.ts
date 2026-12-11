@@ -34,8 +34,9 @@ import { AuditLogService } from '../audit-logs/audit-log.service';
 import { LocalStorageService } from '../storage/local-storage.service';
 import { CourseFilesService } from './course-files.service';
 import { CourseFileResponseDto } from './dto/course-file-response.dto';
-import { FileStreamUrlDto } from './dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { UpdateCourseFileDto } from './dto/update-course-file.dto';
+import { toUploadArgs } from '../storage/storage.interface';
 
 @ApiTags('Tutors')
 @ApiBearerAuth('access-token')
@@ -76,12 +77,7 @@ export class TutorFilesController {
       throw new BadRequestException('No file was uploaded');
     }
 
-    const uploaded = await this.filesService.uploadForTutor(user.id, courseId, lessonId, {
-      tempPath: file.path,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-    });
+    const uploaded = await this.filesService.uploadForTutor(user.id, courseId, lessonId, toUploadArgs(file));
 
     await this.auditLog.record({
       actorId: user.id,

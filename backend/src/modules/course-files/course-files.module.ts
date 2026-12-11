@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { AppConfigService } from '../../config/app-config.service';
 import { CourseFilesService } from './course-files.service';
 import { TutorFilesController } from './tutor-files.controller';
 import { StudentFilesController } from './student-files.controller';
@@ -15,9 +13,9 @@ import { TutorCourseThumbnailController } from './tutor-course-thumbnail.control
 import { MasterCourseThumbnailController } from './master-course-thumbnail.controller';
 import { CoursesModule } from '../courses/courses.module';
 import { LessonsModule } from '../lessons/lessons.module';
-import { StorageModule } from '../storage/storage.module';
-import { LocalStorageService } from '../storage/local-storage.service';
+import { diskUploadOptions, StorageModule } from '../storage/storage.module';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
+import { ProgressModule } from '../progress/progress.module';
 
 @Module({
   imports: [
@@ -26,17 +24,8 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
     LessonsModule,
     StorageModule,
     AuditLogsModule,
-    // Multer streams every upload straight to disk inside the storage volume
-    // and rejects anything over the configured size before it is fully
-    // received, so large course videos never sit in memory.
-    MulterModule.registerAsync({
-      imports: [StorageModule],
-      inject: [AppConfigService, LocalStorageService],
-      useFactory: (config: AppConfigService, localStorage: LocalStorageService) => ({
-        storage: diskStorage({ destination: localStorage.tempDir }),
-        limits: { fileSize: config.storage.maxFileSizeBytes, files: 1 },
-      }),
-    }),
+    ProgressModule,
+    MulterModule.registerAsync(diskUploadOptions),
   ],
   controllers: [
     TutorFilesController,

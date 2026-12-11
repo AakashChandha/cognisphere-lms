@@ -9,12 +9,13 @@ import type {
   UpdateCoursePayload,
 } from "@/types/course";
 import type { Student } from "@/types/people";
+import type { StaffRole } from "@/types/auth";
 
 /**
  * Cover image upload. The endpoint pair exists under both `/tutor` and
  * `/master`, so the caller passes the role it is acting as.
  */
-export function uploadCourseThumbnail(role: "tutor" | "master", courseId: string, file: File) {
+export function uploadCourseThumbnail(role: StaffRole, courseId: string, file: File) {
   const formData = new FormData();
   formData.append("file", file);
   return unwrap(
@@ -25,7 +26,7 @@ export function uploadCourseThumbnail(role: "tutor" | "master", courseId: string
   );
 }
 
-export function removeCourseThumbnail(role: "tutor" | "master", courseId: string) {
+export function removeCourseThumbnail(role: StaffRole, courseId: string) {
   return unwrap(apiClient.delete<ApiEnvelope<null>>(`/${role}/courses/${courseId}/thumbnail`));
 }
 

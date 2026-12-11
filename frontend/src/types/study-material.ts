@@ -28,6 +28,3 @@ export interface UpdateStudyMaterialPayload {
   description?: string;
   courseId?: string;
 }
-
-/** Roles that can upload and manage study materials. */
-export type StudyMaterialManagerRole = "tutor" | "master";

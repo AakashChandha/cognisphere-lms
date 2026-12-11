@@ -6,9 +6,10 @@ import { StudentCourseLessonsController } from './student-course-lessons.control
 import { MasterLessonsController } from './master-lessons.controller';
 import { CoursesModule } from '../courses/courses.module';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
+import { ProgressModule } from '../progress/progress.module';
 
 @Module({
-  imports: [CoursesModule, AuditLogsModule],
+  imports: [CoursesModule, AuditLogsModule, ProgressModule],
   controllers: [
     TutorLessonsController,
     StudentLessonsController,

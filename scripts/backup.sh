@@ -7,6 +7,7 @@
 #   3. mirror the uploads volume to s3://$BACKUP_BUCKET/storage/ (deletions included)
 #   4. delete audit log entries older than 2 years
 #   5. prune dumps: the bucket keeps 30 days, the server only the last 3
+#      (local pruning runs right after the dump, so it holds even if the upload fails)
 #      (the bucket is the real store; the local copy only covers a failed upload)
 #   6. refuse to report success if the root disk is over 85% full
 #   7. ping HEARTBEAT_URL (UptimeRobot) only when everything above worked,
@@ -40,6 +41,8 @@ dump="$BACKUP_DIR/db-${stamp}.dump"
 log "Dumping database ${pg_db}"
 docker compose exec -T postgres pg_dump -Fc -U "$pg_user" "$pg_db" > "$dump"
 [ -s "$dump" ] || die "Dump is empty"
+# Prune local dumps now, so a failing upload below cannot let them pile up.
+find "$BACKUP_DIR" -name 'db-*.dump' -mtime +"$LOCAL_RETENTION_DAYS" -delete
 
 log "Uploading dump to s3://${bucket}/db/"
 aws s3 cp --only-show-errors "$dump" "s3://${bucket}/db/$(basename "$dump")"
@@ -49,6 +52,8 @@ aws s3 cp --only-show-errors "$dump" "s3://${bucket}/db/$(basename "$dump")"
 volume="$(docker volume ls -q --filter label=com.docker.compose.volume=backend_storage | head -n 1)"
 [ -n "$volume" ] || die "backend_storage volume not found (is the stack running?)"
 storage_path="$(docker volume inspect -f '{{ .Mountpoint }}' "$volume")"
+# Partial files left by uploads the client abandoned mid-way.
+find "$storage_path/tmp" -type f -mmin +360 -delete 2>/dev/null || true
 
 # The bucket mirrors the server: files deleted in the app are removed here too
 # (snapshots still cover the last 7 days). An empty uploads folder is never
@@ -64,8 +69,7 @@ log "Deleting audit log entries older than ${AUDIT_RETENTION_DAYS} days"
 docker compose exec -T postgres psql -q -U "$pg_user" -d "$pg_db" \
   -c "DELETE FROM audit_logs WHERE created_at < now() - interval '${AUDIT_RETENTION_DAYS} days'"
 
-log "Pruning dumps older than ${LOCAL_RETENTION_DAYS} days locally, ${RETENTION_DAYS} days in the bucket"
-find "$BACKUP_DIR" -name 'db-*.dump' -mtime +"$LOCAL_RETENTION_DAYS" -delete
+log "Pruning dumps older than ${RETENTION_DAYS} days in the bucket"
 cutoff="$(date -u -d "-${RETENTION_DAYS} days" +%Y%m%d)"
 aws s3 ls "s3://${bucket}/db/" | awk '{print $4}' | while read -r key; do
   day="$(printf '%s' "$key" | sed -nE 's/^db-([0-9]{8})-.*/\1/p')"

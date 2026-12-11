@@ -31,6 +31,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AnnouncementAudience, type Announcement } from "@/types/announcement";
+import type { CourseOption } from "@/types/course";
 
 const announcementSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters").max(160),
@@ -41,18 +42,13 @@ const announcementSchema = z.object({
 
 export type AnnouncementFormValues = z.infer<typeof announcementSchema>;
 
-interface AnnouncementCourseOption {
-  id: string;
-  title: string;
-}
-
 interface AnnouncementFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   announcement?: Announcement | null;
   isSubmitting: boolean;
   onSubmit: (values: AnnouncementFormValues) => void;
-  courses?: AnnouncementCourseOption[];
+  courses?: CourseOption[];
   audienceOptions?: AnnouncementAudience[];
 }
 

@@ -7,13 +7,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CourseStatus, FilePurpose, Prisma, RoleName } from '@prisma/client';
-import { findSigners } from '../certificates/signers';
+import { findSigners } from '../profile/signers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { IStorageService, STORAGE_SERVICE } from '../storage/storage.interface';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
 import { slugify } from '../../common/utils/slug.util';
-import { StudentResponseDto } from '../students/dto/student-response.dto';
+import { StudentResponseDto, toStudentResponseDto } from '../students/dto/student-response.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
@@ -393,18 +393,7 @@ export class CoursesService {
     ]);
 
     return buildPaginatedResult(
-      students.map((s) => ({
-        id: s.id,
-        userId: s.userId,
-        firstName: s.user.firstName,
-        lastName: s.user.lastName,
-        email: s.user.email,
-        phone: s.phone,
-        avatarUrl: s.user.avatarUrl,
-        isActive: s.user.isActive,
-        enrolledCoursesCount: s._count.enrollments,
-        createdAt: s.createdAt,
-      })),
+      students.map(toStudentResponseDto),
       totalItems,
       query.page,
       query.pageSize,
@@ -465,6 +454,14 @@ export class CoursesService {
     if (course.status !== CourseStatus.PUBLISHED) {
       throw new ForbiddenException('This course is not available');
     }
+  }
+
+  /** The courses a staff member works on: every course for a Master, otherwise the tutor's own. */
+  async staffCourseScope(userId: string): Promise<Prisma.CourseWhereInput> {
+    if (await this.isMaster(userId)) {
+      return {};
+    }
+    return { tutorId: (await this.getTutorOrThrow(userId)).id };
   }
 
   private async isMaster(userId: string): Promise<boolean> {

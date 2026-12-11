@@ -10,8 +10,9 @@ import { assessmentsApiFor, studentAssessmentsApi } from "@/lib/api/assessments.
 import { formatDateTime, formatFileSize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { AttemptDetail, AttemptSubmissionFile } from "@/types/assessment";
+import type { StaffRole } from "@/types/auth";
 
-export type AttemptViewer = "student" | "tutor" | "master";
+export type AttemptViewer = "student" | StaffRole;
 
 /** Score, pass/fail, per-question review, tutor feedback and the uploaded files. */
 export function AttemptResultView({

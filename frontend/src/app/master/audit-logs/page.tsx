@@ -4,24 +4,17 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { auditLogsApi } from "@/lib/api/audit-logs.api";
 import { formatDateTime, toTitleCase } from "@/lib/utils/format";
 import { AuditAction, type AuditLog } from "@/types/audit-log";
 
-const ACTION_OPTIONS = Object.values(AuditAction);
 const ACTION_ITEMS: Record<string, string> = {
   ALL: "All actions",
-  ...Object.fromEntries(ACTION_OPTIONS.map((action) => [action, toTitleCase(action)])),
+  ...Object.fromEntries(Object.values(AuditAction).map((action) => [action, toTitleCase(action)])),
 };
 
 export default function MasterAuditLogsPage() {
@@ -53,19 +46,7 @@ export default function MasterAuditLogsPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Filter by record type, e.g. Course" />
-        <Select items={ACTION_ITEMS} value={actionFilter} onValueChange={(value) => setActionFilter(value ?? "ALL")}>
-          <SelectTrigger className="w-full sm:w-56">
-            <SelectValue placeholder="Action" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">All actions</SelectItem>
-            {ACTION_OPTIONS.map((action) => (
-              <SelectItem key={action} value={action}>
-                {toTitleCase(action)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect items={ACTION_ITEMS} value={actionFilter} onChange={setActionFilter} className="w-full sm:w-56" />
       </div>
 
       <DataTable

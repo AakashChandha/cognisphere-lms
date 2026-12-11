@@ -1,3 +1,5 @@
+import type { StaffRole } from "@/types/auth";
+
 /**
  * Student↔tutor Q&A threads ("queries"). A query belongs to one course the
  * student is enrolled in and, optionally, to one lesson of that course.
@@ -74,8 +76,5 @@ export interface QueryListParams {
   courseId?: string;
 }
 
-/** The two staff-side controller prefixes, which are otherwise identical. */
-export type QueryStaffRole = "tutor" | "master";
-
 /** Every role that can open a thread. */
-export type QueryViewerRole = "student" | QueryStaffRole;
+export type QueryViewerRole = "student" | StaffRole;

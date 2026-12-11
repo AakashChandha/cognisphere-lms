@@ -9,4 +9,7 @@ import { RoleName } from '@prisma/client';
 export const AppRole = RoleName;
 export type AppRole = RoleName;
 
-export const ALL_ROLES: AppRole[] = [AppRole.MASTER, AppRole.TUTOR, AppRole.STUDENT];
+/** The staff view a user gets on routes shared by tutors and Masters: a Master sees everything. */
+export function staffRoleOf(roles: AppRole[]): 'TUTOR' | 'MASTER' {
+  return roles.includes(AppRole.MASTER) ? 'MASTER' : 'TUTOR';
+}

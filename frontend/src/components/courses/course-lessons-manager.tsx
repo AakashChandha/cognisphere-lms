@@ -26,13 +26,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { LessonFormDialog, type LessonFormValues } from "@/components/tutor/lesson-form-dialog";
+import { LessonFormDialog, type LessonFormValues } from "@/components/courses/lesson-form-dialog";
 import { tutorLessonsApi } from "@/lib/api/lessons.api";
 import { pluralize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { Lesson } from "@/types/lesson";
 import type { CourseProgressionMode } from "@/types/course";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 interface CourseLessonsManagerProps {
   courseId: string;
@@ -77,7 +77,7 @@ export function CourseLessonsManager({ courseId, readOnly = false, progressionMo
       setFormState({ open: false, lesson: null });
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't add the lesson. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't add the lesson. Please try again.")),
   });
 
   const updateMutation = useMutation({
@@ -92,7 +92,7 @@ export function CourseLessonsManager({ courseId, readOnly = false, progressionMo
       setFormState({ open: false, lesson: null });
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't save the lesson. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save the lesson. Please try again.")),
   });
 
   const deleteMutation = useMutation({
@@ -102,7 +102,7 @@ export function CourseLessonsManager({ courseId, readOnly = false, progressionMo
       setDeleteTarget(null);
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't delete the lesson. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the lesson. Please try again.")),
   });
 
   const reorderMutation = useMutation({
@@ -113,7 +113,7 @@ export function CourseLessonsManager({ courseId, readOnly = false, progressionMo
     },
     onError: (error) => {
       setOrder(null);
-      toast.error(error instanceof ApiError ? error.message : "Couldn't save the new order. Please try again.");
+      toast.error(apiErrorMessage(error, "Couldn't save the new order. Please try again."));
     },
   });
 

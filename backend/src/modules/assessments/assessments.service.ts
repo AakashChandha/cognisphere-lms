@@ -13,7 +13,6 @@ import {
   CourseStatus,
   FilePurpose,
   Prisma,
-  RoleName,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -26,10 +25,10 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { CoursesService } from '../courses/courses.service';
-import { IStorageService, STORAGE_SERVICE } from '../storage/storage.interface';
+import { IStorageService, STORAGE_SERVICE, UploadFileArgs } from '../storage/storage.interface';
 import { LocalStorageService } from '../storage/local-storage.service';
 import { StreamTokenService } from '../storage/stream-token.service';
-import { FileStreamUrlDto } from '../course-files/dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
 import { UpsertQuestionDto } from './dto/upsert-question.dto';
@@ -109,14 +108,6 @@ interface AttemptSummarySource {
     course: { id: string; title: string };
   };
   student: { id: string; user: { firstName: string; lastName: string; email: string } };
-}
-
-/** Where Multer streamed the upload to, inside the storage volume. */
-export interface AssessmentUploadArgs {
-  tempPath: string;
-  originalName: string;
-  mimeType: string;
-  sizeBytes: number;
 }
 
 /** DOCX is accepted so a form (e.g. a risk assessment) can be handed out editable. */
@@ -439,28 +430,18 @@ export class AssessmentsService {
   async uploadQuestionPaper(
     actorUserId: string,
     assessmentId: string,
-    file: AssessmentUploadArgs,
+    file: UploadFileArgs,
   ): Promise<AssessmentFileDto> {
-    let assessment: AssessmentWithRelations;
-    let storageKey: string;
-    try {
+    let assessment!: AssessmentWithRelations;
+    const storageKey = await this.localStorage.storeOrDiscard(file, async () => {
       assessment = await this.getForActorOrThrow(actorUserId, assessmentId);
 
       if (assessment.type !== AssessmentType.DOCUMENT) {
         throw new BadRequestException('Only a DOCUMENT assessment hands out a question paper');
       }
       this.assertPdf(file);
-
-      ({ storageKey } = await this.storage.upload({
-        tempPath: file.tempPath,
-        originalName: file.originalName,
-        mimeType: file.mimeType,
-        folder: `courses/${assessment.courseId}/assessments/${assessment.id}`,
-      }));
-    } catch (error) {
-      await this.localStorage.discardTemp(file.tempPath);
-      throw error;
-    }
+      return `courses/${assessment.courseId}/assessments/${assessment.id}`;
+    });
 
     // One paper at a time: a re-upload replaces whatever was handed out.
     for (const paper of assessment.papers) {
@@ -537,7 +518,7 @@ export class AssessmentsService {
     actorUserId: string,
     query: QueryAttemptsDto,
   ): Promise<PaginatedResult<AttemptSummaryDto>> {
-    const scope = await this.actorCourseScope(actorUserId);
+    const scope = await this.coursesService.staffCourseScope(actorUserId);
     return this.paginateAttempts(
       {
         ...(query.status ? { status: query.status } : {}),
@@ -644,13 +625,14 @@ export class AssessmentsService {
     const active = myAttempts.find((a) => a.status === AttemptStatus.IN_PROGRESS) ?? null;
 
     const progress = await this.progress.evaluate(student.id, assessment.courseId);
+    const gate = this.gateOf(progress, assessment.id);
 
     return {
       ...summary,
-      ...this.gateOf(progress, assessment.id),
-      // The student mapper strips the answer key here, not the caller.
-      questions: assessment.questions.map((q) => this.toQuestionDto(q, false)),
-      questionPaper: this.questionPaperOf(assessment),
+      ...gate,
+      // Nothing to read until the assessment opens. The student mapper strips the answer key.
+      questions: gate.lockReason ? [] : assessment.questions.map((q) => this.toQuestionDto(q, false)),
+      questionPaper: gate.lockReason ? null : this.questionPaperOf(assessment),
       activeAttemptId: active?.id ?? null,
     };
   }
@@ -777,11 +759,10 @@ export class AssessmentsService {
   async uploadSubmission(
     studentUserId: string,
     attemptId: string,
-    file: AssessmentUploadArgs,
+    file: UploadFileArgs,
   ): Promise<AttemptDetailDto> {
-    let attempt: AttemptWithDetail;
-    let storageKey: string;
-    try {
+    let attempt!: AttemptWithDetail;
+    const storageKey = await this.localStorage.storeOrDiscard(file, async () => {
       const student = await this.getStudentOrThrow(studentUserId);
       attempt = await this.getStudentAttemptOrThrow(student.id, attemptId);
 
@@ -793,17 +774,8 @@ export class AssessmentsService {
       }
       await this.assertUnlocked(student.id, attempt.assessment);
       this.assertPdf(file);
-
-      ({ storageKey } = await this.storage.upload({
-        tempPath: file.tempPath,
-        originalName: file.originalName,
-        mimeType: file.mimeType,
-        folder: `courses/${attempt.assessment.courseId}/submissions/${attempt.id}`,
-      }));
-    } catch (error) {
-      await this.localStorage.discardTemp(file.tempPath);
-      throw error;
-    }
+      return `courses/${attempt.assessment.courseId}/submissions/${attempt.id}`;
+    });
 
     const submittedAt = new Date();
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -854,6 +826,7 @@ export class AssessmentsService {
   ): Promise<FileStreamUrlDto> {
     const student = await this.getStudentOrThrow(studentUserId);
     const assessment = await this.getVisibleToStudentOrThrow(student.id, assessmentId);
+    await this.assertUnlocked(student.id, assessment);
     const paper = assessment.papers[0];
     if (!paper) {
       throw new NotFoundException('This assessment has no question paper');
@@ -1000,25 +973,6 @@ export class AssessmentsService {
     return student;
   }
 
-  /** Which courses this actor may review attempts on. */
-  private async actorCourseScope(actorUserId: string): Promise<Prisma.CourseWhereInput> {
-    if (await this.isMaster(actorUserId)) {
-      return {};
-    }
-    const tutor = await this.prisma.tutor.findUnique({ where: { userId: actorUserId } });
-    if (!tutor) {
-      throw new NotFoundException('Tutor profile not found');
-    }
-    return { tutorId: tutor.id };
-  }
-
-  private async isMaster(userId: string): Promise<boolean> {
-    const count = await this.prisma.userRole.count({
-      where: { userId, role: { name: RoleName.MASTER } },
-    });
-    return count > 0;
-  }
-
   private gateOf(progress: Awaited<ReturnType<ProgressService['evaluate']>>, assessmentId: string) {
     const state = progress.assessments.get(assessmentId)!;
     return { lockReason: progress.lockReason(state), dueAt: progress.dueAt(state) };
@@ -1071,7 +1025,7 @@ export class AssessmentsService {
     }
   }
 
-  private assertPdf(file: AssessmentUploadArgs): void {
+  private assertPdf(file: UploadFileArgs): void {
     if (file.sizeBytes > this.config.storage.maxFileSizeBytes) {
       throw new BadRequestException('File exceeds the maximum allowed size');
     }

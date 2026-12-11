@@ -8,6 +8,7 @@ import { Plus, MoreHorizontal, Pencil, KeyRound, Ban, CheckCircle2, Trash2 } fro
 import { PageHeader } from "@/components/shared/page-header";
 import { FullPageSpinner } from "@/components/shared/full-page-spinner";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -15,13 +16,6 @@ import { ActiveStatusBadge, RoleBadge } from "@/components/shared/status-badge";
 import { UserFormDialog, type UserFormValues } from "@/components/master/user-form-dialog";
 import { ResetPasswordDialog, type ResetPasswordValues } from "@/components/master/reset-password-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,7 +28,7 @@ import { usersApi } from "@/lib/api/users.api";
 import { formatDate } from "@/lib/utils/format";
 import { AppRole } from "@/types/auth";
 import type { ManagedUser } from "@/types/people";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 type DialogState =
   | { type: "none" }
@@ -95,7 +89,7 @@ function MasterUsersContent() {
       close();
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't create the account. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't create the account. Please try again.")),
   });
 
   const updateMutation = useMutation({
@@ -109,7 +103,7 @@ function MasterUsersContent() {
       close();
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't save the changes. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save the changes. Please try again.")),
   });
 
   const toggleActiveMutation = useMutation({
@@ -120,7 +114,7 @@ function MasterUsersContent() {
       close();
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't change the account status."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't change the account status.")),
   });
 
   const resetPasswordMutation = useMutation({
@@ -130,7 +124,7 @@ function MasterUsersContent() {
       toast.success("Password reset. Share the temporary password with them privately.");
       close();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't reset the password."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't reset the password.")),
   });
 
   const deleteMutation = useMutation({
@@ -140,7 +134,7 @@ function MasterUsersContent() {
       close();
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't delete the account."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the account.")),
   });
 
   function renderActions(u: ManagedUser) {
@@ -238,18 +232,13 @@ function MasterUsersContent() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by name or email" />
-        <Select items={ROLE_ITEMS} value={roleFilter} onValueChange={(value) => setRoleFilter(value ?? "ALL")}>
-          <SelectTrigger className="w-full sm:w-44" aria-label="Filter by role">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(ROLE_ITEMS).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect
+          items={ROLE_ITEMS}
+          value={roleFilter}
+          onChange={setRoleFilter}
+          ariaLabel="Filter by role"
+          className="w-full sm:w-44"
+        />
       </div>
 
       <DataTable

@@ -42,3 +42,8 @@ export class ApiError extends Error {
     this.errors = errors;
   }
 }
+
+/** The server's message for an ApiError, otherwise the given fallback. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
+}

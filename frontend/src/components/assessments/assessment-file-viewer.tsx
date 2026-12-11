@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import type { FileStreamUrl } from "@/types/course-file";
 import type { AssessmentFileRef } from "@/types/assessment";
 import { isWordFile } from "@/lib/api/assessments.api";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 interface AssessmentFilePaneProps {
   file: AssessmentFileRef;
@@ -57,7 +57,7 @@ export function AssessmentFilePane({ file, queryKey, loadStreamUrl, className }:
       <div className={cn("flex h-full min-h-96 flex-col items-center justify-center gap-3 p-6 text-center", className)}>
         <FileWarning className="size-10 text-amber-500" />
         <p className="max-w-md text-sm text-muted-foreground">
-          {error instanceof ApiError ? error.message : "This file could not be opened."}
+          {apiErrorMessage(error, "This file could not be opened.")}
         </p>
         <Button variant="outline" size="sm" onClick={() => void refetch()}>
           Try again

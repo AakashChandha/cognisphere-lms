@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,8 +11,6 @@ import { TutorDashboardDto } from './dto/tutor-dashboard.dto';
 import { StudentResponseDto } from '../students/dto/student-response.dto';
 import { StudentProgressDetailDto } from '../students/dto/student-progress.dto';
 import { StudentsService } from '../students/students.service';
-import { ProfileService } from '../profile/profile.service';
-import { UpdateProfileDto } from '../users/dto/update-profile.dto';
 
 @ApiTags('Tutors')
 @ApiBearerAuth('access-token')
@@ -21,7 +19,6 @@ import { UpdateProfileDto } from '../users/dto/update-profile.dto';
 export class TutorController {
   constructor(
     private readonly tutorsService: TutorsService,
-    private readonly profileService: ProfileService,
     private readonly studentsService: StudentsService,
   ) {}
 
@@ -56,18 +53,5 @@ export class TutorController {
     @Param('studentId', ParseUUIDPipe) studentId: string,
   ): Promise<StudentProgressDetailDto> {
     return this.tutorsService.getStudentProgressDetail(user.id, studentId);
-  }
-
-  @Get('profile')
-  @ApiOperation({ summary: 'Get the current tutor profile' })
-  getProfile(@CurrentUser() user: AuthenticatedUser) {
-    return this.profileService.getProfile(user.id);
-  }
-
-  @Put('profile')
-  @ApiOperation({ summary: 'Update the current tutor profile' })
-  async updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
-    const profile = await this.profileService.updateProfile(user.id, dto);
-    return { message: 'Profile updated successfully', data: profile };
   }
 }

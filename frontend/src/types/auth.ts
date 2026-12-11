@@ -4,6 +4,9 @@ export enum AppRole {
   STUDENT = "STUDENT",
 }
 
+/** The two staff roles; each talks to its own, otherwise identical, API prefix. */
+export type StaffRole = "tutor" | "master";
+
 export interface User {
   id: string;
   email: string;

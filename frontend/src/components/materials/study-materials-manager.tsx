@@ -5,16 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, Library, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -22,20 +15,21 @@ import { FileViewerDialog } from "@/components/shared/file-viewer-dialog";
 import { FileTypeIcon, fileKindLabel } from "@/components/shared/file-type-icon";
 import {
   StudyMaterialFormDialog,
-  type CourseOption,
   type StudyMaterialFormValues,
 } from "@/components/materials/study-material-form-dialog";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { studyMaterialsApi, studyMaterialToPreviewFile } from "@/lib/api/study-materials.api";
 import { masterCoursesApi, tutorCoursesApi } from "@/lib/api/courses.api";
 import { formatDate, formatFileSize } from "@/lib/utils/format";
-import type { StudyMaterial, StudyMaterialManagerRole } from "@/types/study-material";
-import { ApiError } from "@/types/api";
+import type { StudyMaterial } from "@/types/study-material";
+import type { CourseOption } from "@/types/course";
+import type { StaffRole } from "@/types/auth";
+import { apiErrorMessage } from "@/types/api";
 
 const ALL_COURSES = "all";
 
 interface StudyMaterialsManagerProps {
-  role: StudyMaterialManagerRole;
+  role: StaffRole;
 }
 
 /**
@@ -108,7 +102,7 @@ export function StudyMaterialsManager({ role }: StudyMaterialsManagerProps) {
       invalidate();
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "The upload failed. Check your connection and try again."),
+      toast.error(apiErrorMessage(error, "The upload failed. Check your connection and try again.")),
     onSettled: () => setUploadProgress(0),
   });
 
@@ -124,7 +118,7 @@ export function StudyMaterialsManager({ role }: StudyMaterialsManagerProps) {
       setFormState({ open: false, material: null });
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't save the changes. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save the changes. Please try again.")),
   });
 
   const deleteMutation = useMutation({
@@ -134,7 +128,7 @@ export function StudyMaterialsManager({ role }: StudyMaterialsManagerProps) {
       setDeleteTarget(null);
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't delete the material. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the material. Please try again.")),
   });
 
   const isSubmitting = uploadMutation.isPending || updateMutation.isPending;
@@ -222,31 +216,16 @@ export function StudyMaterialsManager({ role }: StudyMaterialsManagerProps) {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <SearchInput value={search} onChange={setSearch} placeholder="Search materials..." />
-        <div className="space-y-1.5">
-          <Label htmlFor="materials-course-filter" className="text-xs text-muted-foreground">
-            Course
-          </Label>
-          <Select
-            items={courseFilterItems}
-            value={courseFilter}
-            onValueChange={(value) => {
-              setCourseFilter(value ?? ALL_COURSES);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger id="materials-course-filter" className="w-full sm:w-72">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_COURSES}>All courses</SelectItem>
-              {courses.map((course) => (
-                <SelectItem key={course.id} value={course.id}>
-                  {course.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterSelect
+          label="Course"
+          items={courseFilterItems}
+          value={courseFilter}
+          onChange={(value) => {
+            setCourseFilter(value);
+            setPage(1);
+          }}
+          className="w-full sm:w-72"
+        />
       </div>
 
       <DataTable

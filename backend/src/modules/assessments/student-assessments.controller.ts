@@ -27,13 +27,14 @@ import { AppRole } from '../../common/constants/roles.constant';
 import { AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { FileStreamUrlDto } from '../course-files/dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { AssessmentsService } from './assessments.service';
 import { StartAttemptDto } from './dto/start-attempt.dto';
 import { SubmitAttemptDto } from './dto/submit-attempt.dto';
 import { QueryAttemptsDto } from './dto/query-attempts.dto';
 import { AttemptSummaryDto } from './dto/attempt-response.dto';
 import { StudentAssessmentSummaryDto } from './dto/student-assessment-response.dto';
+import { toUploadArgs } from '../storage/storage.interface';
 
 /**
  * The student side of assessments. Everything here is scoped to PUBLISHED
@@ -111,12 +112,7 @@ export class StudentAssessmentsController {
       throw new BadRequestException('No file was uploaded');
     }
 
-    const attempt = await this.assessments.uploadSubmission(user.id, attemptId, {
-      tempPath: file.path,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-    });
+    const attempt = await this.assessments.uploadSubmission(user.id, attemptId, toUploadArgs(file));
 
     await this.auditLog.record({
       actorId: user.id,

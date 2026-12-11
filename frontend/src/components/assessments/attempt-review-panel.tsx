@@ -27,8 +27,9 @@ import { PageBreadcrumb } from "@/components/shared/page-breadcrumb";
 import { AttemptResultView } from "@/components/assessments/attempt-result-view";
 import { assessmentsApiFor } from "@/lib/api/assessments.api";
 import { cn } from "@/lib/utils";
-import { ApiError } from "@/types/api";
-import type { AttemptDetail, AuthoringRole } from "@/types/assessment";
+import { apiErrorMessage } from "@/types/api";
+import type { AttemptDetail } from "@/types/assessment";
+import type { StaffRole } from "@/types/auth";
 
 const gradeSchema = z.object({
   outcome: z.enum(["pass", "fail"], { error: "Choose pass or not yet" }),
@@ -45,7 +46,7 @@ const gradeSchema = z.object({
 type GradeFormValues = z.infer<typeof gradeSchema>;
 
 /** Read one submission and mark it. Shared by the tutor and admin routes. */
-export function AttemptReviewPanel({ attemptId, role }: { attemptId: string; role: AuthoringRole }) {
+export function AttemptReviewPanel({ attemptId, role }: { attemptId: string; role: StaffRole }) {
   const api = assessmentsApiFor(role);
   const queryClient = useQueryClient();
   const attemptKey = React.useMemo(() => [role, "attempts", attemptId], [role, attemptId]);
@@ -70,7 +71,7 @@ export function AttemptReviewPanel({ attemptId, role }: { attemptId: string; rol
       void queryClient.invalidateQueries({ queryKey: [role, "courses"] });
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't save the mark. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't save the mark. Please try again.")),
   });
 
   if (isLoading) {

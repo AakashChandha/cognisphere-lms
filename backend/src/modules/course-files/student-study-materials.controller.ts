@@ -8,7 +8,7 @@ import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-resp
 import { CourseFilesService } from './course-files.service';
 import { StudyMaterialResponseDto } from './dto/study-material-response.dto';
 import { QueryStudyMaterialDto } from './dto/query-study-material.dto';
-import { FileStreamUrlDto } from './dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 
 /**
  * The student Materials tab. Lists only the study materials of courses the

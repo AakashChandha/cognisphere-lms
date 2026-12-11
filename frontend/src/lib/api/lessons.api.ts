@@ -40,9 +40,3 @@ export const studentLessonsApi = {
       : unwrap(apiClient.delete<ApiEnvelope<null>>(`/student/lessons/${id}/complete`));
   },
 };
-
-export const masterLessonsApi = {
-  listForCourse(courseId: string) {
-    return unwrap(apiClient.get<ApiEnvelope<Lesson[]>>(`/master/courses/${courseId}/lessons`));
-  },
-};

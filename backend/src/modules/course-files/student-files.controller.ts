@@ -10,7 +10,7 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { LocalStorageService } from '../storage/local-storage.service';
 import { CourseFilesService } from './course-files.service';
 import { CourseFileResponseDto } from './dto/course-file-response.dto';
-import { FileStreamUrlDto } from './dto/file-stream-url.dto';
+import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { FileViewedResponseDto } from './dto/file-viewed-response.dto';
 
 @ApiTags('Students')

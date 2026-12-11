@@ -6,9 +6,6 @@ export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED" | "PASSED" | "FAILED";
 /** What a student sees on an assessment they may not have started yet. */
 export type StudentAssessmentStatus = "NOT_STARTED" | AttemptStatus;
 
-/** Which role-scoped controller pair to talk to. MASTER is accepted everywhere TUTOR is. */
-export type AuthoringRole = "tutor" | "master";
-
 /** A stored file the client can only view, never download (question paper, submission). */
 export interface AssessmentFileRef {
   id: string;

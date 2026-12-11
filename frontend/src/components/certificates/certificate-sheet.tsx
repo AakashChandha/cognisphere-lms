@@ -1,4 +1,5 @@
 import { certificateNumber } from "@/lib/api/certificates.api";
+import { CertificateQr } from "@/components/certificates/certificate-qr";
 import type { Certificate } from "@/types/certificate";
 
 const NAVY = "#0b3a75";
@@ -64,6 +65,7 @@ export function CertificateSheet({ certificate }: { certificate: Certificate }) 
             <text x={x} y="715" fontSize="12">{COMPANY}</text>
           </g>
         ))}
+        <CertificateQr id={certificate.id} x={95} y={462} size={100} color={NAVY} />
         <text x="560" y="757" fontSize="12">
           Krishna Complex, 60/3, Second Floor, Sastri Road, Trichy - 620017, TamilNadu. Ph: +91-431-4055222 · info@cognispheremc.com · www.cognispheremc.com
         </text>

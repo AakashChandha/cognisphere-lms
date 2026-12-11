@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { studentAssessmentsApi } from "@/lib/api/assessments.api";
 import { pluralize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 import type { AttemptDetail, StudentAssessmentDetail } from "@/types/assessment";
 
 interface McqAttemptFormProps {
@@ -69,7 +69,7 @@ export function McqAttemptForm({ assessment, attempt, onSubmitted }: McqAttemptF
     onError: (error) => {
       submittedRef.current = false;
       setConfirmOpen(false);
-      toast.error(error instanceof ApiError ? error.message : "Couldn't submit your answers. Please try again.");
+      toast.error(apiErrorMessage(error, "Couldn't submit your answers. Please try again."));
     },
   });
 

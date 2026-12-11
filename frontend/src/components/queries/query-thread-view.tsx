@@ -16,7 +16,7 @@ import { QueryReplyBox } from "@/components/queries/query-reply-box";
 import { QueryStatusBadge, queryStatusHint } from "@/components/queries/query-badges";
 import { staffQueriesApiFor, studentQueriesApi } from "@/lib/api/queries.api";
 import { formatDateTime, pluralize } from "@/lib/utils/format";
-import { ApiError } from "@/types/api";
+import { ApiError, apiErrorMessage } from "@/types/api";
 import type { QueryDetail, QueryViewerRole } from "@/types/query";
 
 /**
@@ -55,9 +55,7 @@ export function QueryThreadView({ role, queryId }: { role: QueryViewerRole; quer
       toast.error(
         err instanceof ApiError && err.status === 409
           ? "This question has been resolved, so it can no longer be replied to."
-          : err instanceof ApiError
-            ? err.message
-            : "Couldn't send your message. Please try again.",
+          : apiErrorMessage(err, "Couldn't send your message. Please try again."),
       ),
   });
 
@@ -73,9 +71,7 @@ export function QueryThreadView({ role, queryId }: { role: QueryViewerRole; quer
       toast.error(
         err instanceof ApiError && err.status === 409
           ? "This question was already resolved."
-          : err instanceof ApiError
-            ? err.message
-            : "Couldn't mark this as resolved. Please try again.",
+          : apiErrorMessage(err, "Couldn't mark this as resolved. Please try again."),
       );
     },
   });

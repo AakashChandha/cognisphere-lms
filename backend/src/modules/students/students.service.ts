@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
-import { StudentResponseDto } from './dto/student-response.dto';
+import { StudentResponseDto, toStudentResponseDto } from './dto/student-response.dto';
 import { StudentDashboardDto } from './dto/student-dashboard.dto';
 import { computeAssessmentStanding } from '../assessments/assessment-standing.util';
 import {
@@ -64,7 +64,7 @@ export class StudentsService {
     ]);
 
     return buildPaginatedResult(
-      students.map((s) => this.toResponseDto(s)),
+      students.map(toStudentResponseDto),
       totalItems,
       query.page,
       query.pageSize,
@@ -404,21 +404,6 @@ export class StudentsService {
       bestScorePercent: standing.bestScorePercent,
       attemptsCount: standing.attemptsCount,
       latestAttemptId: standing.latestAttemptId,
-    };
-  }
-
-  toResponseDto(student: StudentWithUser): StudentResponseDto {
-    return {
-      id: student.id,
-      userId: student.userId,
-      firstName: student.user.firstName,
-      lastName: student.user.lastName,
-      email: student.user.email,
-      phone: student.phone,
-      avatarUrl: student.user.avatarUrl,
-      isActive: student.user.isActive,
-      enrolledCoursesCount: student._count.enrollments,
-      createdAt: student.createdAt,
     };
   }
 }

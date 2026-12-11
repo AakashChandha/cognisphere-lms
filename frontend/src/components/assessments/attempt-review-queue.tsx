@@ -5,35 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { AttemptStatusBadge, formatScore } from "@/components/assessments/assessment-badges";
 import { assessmentsApiFor } from "@/lib/api/assessments.api";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { formatDateTime } from "@/lib/utils/format";
-import type { AttemptStatus, AttemptSummary, AuthoringRole } from "@/types/assessment";
+import type { AttemptStatus, AttemptSummary } from "@/types/assessment";
+import type { StaffRole } from "@/types/auth";
 
-const STATUS_FILTERS: { value: string; label: string }[] = [
-  { value: "SUBMITTED", label: "Awaiting review" },
-  { value: "ALL", label: "All attempts" },
-  { value: "IN_PROGRESS", label: "In progress" },
-  { value: "PASSED", label: "Passed" },
-  { value: "FAILED", label: "Not passed" },
-];
-
-const STATUS_ITEMS: Record<string, string> = Object.fromEntries(
-  STATUS_FILTERS.map((filter) => [filter.value, filter.label]),
-);
+const STATUS_ITEMS: Record<string, string> = {
+  SUBMITTED: "Awaiting review",
+  ALL: "All attempts",
+  IN_PROGRESS: "In progress",
+  PASSED: "Passed",
+  FAILED: "Not passed",
+};
 
 /**
  * The queue a tutor lives in: every submitted attempt across their courses,
@@ -43,7 +34,7 @@ export function AttemptReviewQueue({
   role,
   assessmentId = null,
 }: {
-  role: AuthoringRole;
+  role: StaffRole;
   assessmentId?: string | null;
 }) {
   const api = assessmentsApiFor(role);
@@ -121,25 +112,15 @@ export function AttemptReviewQueue({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by student or assessment" />
-        <Select
+        <FilterSelect
           items={STATUS_ITEMS}
           value={status}
-          onValueChange={(value) => {
-            setStatus(value ?? "SUBMITTED");
+          onChange={(value) => {
+            setStatus(value);
             setPage(1);
           }}
-        >
-          <SelectTrigger className="w-full sm:w-52">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            {STATUS_FILTERS.map((filter) => (
-              <SelectItem key={filter.value} value={filter.value}>
-                {filter.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          className="w-full sm:w-52"
+        />
       </div>
 
       <DataTable

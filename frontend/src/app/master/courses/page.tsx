@@ -8,18 +8,12 @@ import { MoreHorizontal, Pencil, Plus, UserCog, UserX } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { FullPageSpinner } from "@/components/shared/full-page-spinner";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { CourseStatusBadge, StatusBadge } from "@/components/shared/status-badge";
 import { ReassignTutorDialog } from "@/components/master/reassign-tutor-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -148,18 +142,13 @@ function MasterCoursesContent() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search courses by title" />
-        <Select items={STATUS_ITEMS} value={statusFilter} onValueChange={(value) => updateFilters({ status: value ?? "ALL" })}>
-          <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(STATUS_ITEMS).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect
+          items={STATUS_ITEMS}
+          value={statusFilter}
+          onChange={(value) => updateFilters({ status: value })}
+          ariaLabel="Filter by status"
+          className="w-full sm:w-40"
+        />
         <Button
           type="button"
           variant={unassignedOnly ? "default" : "outline"}

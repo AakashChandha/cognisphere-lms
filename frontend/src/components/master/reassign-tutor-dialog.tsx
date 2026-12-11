@@ -18,7 +18,7 @@ import { masterCoursesApi } from "@/lib/api/courses.api";
 import { tutorsApi } from "@/lib/api/tutors.api";
 import { getInitials } from "@/lib/utils/format";
 import type { Course } from "@/types/course";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 interface ReassignTutorDialogProps {
   course: Course | null;
@@ -52,7 +52,7 @@ export function ReassignTutorDialog({ course, open, onOpenChange }: ReassignTuto
       onOpenChange(false);
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't change the tutor. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't change the tutor. Please try again.")),
   });
 
   const tutors = (tutorsQuery.data?.items ?? []).filter((t) => t.isActive);

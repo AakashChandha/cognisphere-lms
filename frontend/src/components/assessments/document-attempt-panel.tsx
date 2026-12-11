@@ -10,7 +10,7 @@ import { FileUpload } from "@/components/shared/file-upload";
 import { AssessmentFileViewerDialog } from "@/components/assessments/assessment-file-viewer";
 import { DOCUMENT_ACCEPT, PDF_MAX_BYTES, studentAssessmentsApi } from "@/lib/api/assessments.api";
 import { formatFileSize } from "@/lib/utils/format";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 import type { AttemptDetail, StudentAssessmentDetail } from "@/types/assessment";
 
 interface DocumentAttemptPanelProps {
@@ -33,7 +33,7 @@ export function DocumentAttemptPanel({ assessment, attempt, onSubmitted }: Docum
     },
     onError: (error) => {
       setProgress(0);
-      toast.error(error instanceof ApiError ? error.message : "Couldn't upload your answers. Please try again.");
+      toast.error(apiErrorMessage(error, "Couldn't upload your answers. Please try again."));
     },
   });
 

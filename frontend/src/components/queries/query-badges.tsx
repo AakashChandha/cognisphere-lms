@@ -34,10 +34,6 @@ const STATUS_HINT: Record<"student" | "staff", Record<QueryStatus, string>> = {
   },
 };
 
-export function queryStatusLabel(status: QueryStatus): string {
-  return STATUS_LABEL[status];
-}
-
 export function queryStatusHint(status: QueryStatus, audience: "student" | "staff"): string {
   return STATUS_HINT[audience][status];
 }
@@ -51,10 +47,6 @@ const AUTHOR_ROLE_LABEL: Record<QueryAuthorRole, string> = {
   TUTOR: "Tutor",
   MASTER: "Administrator",
 };
-
-export function queryAuthorRoleLabel(role: QueryAuthorRole): string {
-  return AUTHOR_ROLE_LABEL[role];
-}
 
 /** Who is speaking in a thread, so a staff reply is never mistaken for a peer's. */
 export function QueryAuthorRoleBadge({ role, className }: { role: QueryAuthorRole; className?: string }) {

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { findSigners } from './signers';
+import { findSigners } from '../profile/signers';
 import { ProgressService } from '../progress/progress.service';
 
 @Injectable()

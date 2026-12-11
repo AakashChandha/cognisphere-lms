@@ -34,9 +34,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { formatDate, formatRelativeTime, getInitials, pluralize } from "@/lib/utils/format";
 import type { StudentProgressCourse, StudentProgressDetail } from "@/types/student-progress";
-
-/** Which role-scoped routes to link out to. MASTER sees the same screen, unscoped. */
-export type StaffRole = "tutor" | "master";
+import type { StaffRole } from "@/types/auth";
 
 /**
  * The staff mirror of the student's own course page: who this student is, how

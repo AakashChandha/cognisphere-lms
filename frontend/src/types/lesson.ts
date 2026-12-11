@@ -29,11 +29,6 @@ export interface Lesson {
   updatedAt: string;
 }
 
-/** True unless the server has explicitly locked the lesson. */
-export function isLessonOpen(lesson: Lesson): boolean {
-  return lesson.isLocked !== true;
-}
-
 /** Tolerates both the old `completed` flag and the new `isCompleted` one. */
 export function isLessonComplete(lesson: Lesson): boolean {
   return lesson.isCompleted ?? lesson.completed ?? false;

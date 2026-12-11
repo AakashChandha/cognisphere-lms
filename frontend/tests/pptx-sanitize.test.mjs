@@ -49,3 +49,57 @@ test("a non-zip buffer is passed through", async () => {
   const junk = new TextEncoder().encode("not a zip").buffer;
   assert.equal(await sanitizePptx(junk), junk);
 });
+
+// Exported from Keynote with slide transitions. Slide 1 uses a `ctrTitle`
+// placeholder but its layout (slideLayout1) only has `title`, which makes
+// pptx-preview throw and load no slides at all. The transitions are harmless.
+const KEYNOTE = new URL("./fixtures/keynote-ctrtitle-transitions.pptx", import.meta.url);
+
+test("sanitizePptx renames a centred title its layout does not have", async () => {
+  const bytes = await readFile(KEYNOTE);
+  const before = await JSZip.loadAsync(bytes);
+  const after = await JSZip.loadAsync(await sanitizePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)));
+  const slide = (zip, n) => zip.file(`ppt/slides/slide${n}.xml`).async("string");
+
+  const original = await slide(before, 1);
+  assert.ok(original.includes('<p:ph type="ctrTitle"/>'));
+  assert.equal(await slide(after, 1), original.replace('<p:ph type="ctrTitle"/>', '<p:ph type="title"/>'));
+  for (const n of [2, 3]) assert.equal(await slide(after, n), await slide(before, n), `slide${n} untouched`);
+  assert.ok((await slide(after, 3)).includes("<p14:prism"), "transitions kept");
+});
+
+// Synthetic copy of a production deck's structure: the master and layout carry
+// plain rectangles without userDrawn (pptx-preview skips them), the layout maps
+// bg2 to dk2 (pptx-preview ignores that), slide text is bg2, and every slide
+// has a PowerPoint 2010 transition.
+const TEMPLATE = new URL("./fixtures/template-shapes-colour-override.pptx", import.meta.url);
+
+test("sanitizePptx marks template shapes and applies the layout's colour mapping", async () => {
+  const bytes = await readFile(TEMPLATE);
+  const input = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const before = await JSZip.loadAsync(bytes);
+  const output = await sanitizePptx(input);
+  const after = await JSZip.loadAsync(output);
+  const part = (zip, path) => zip.file(path).async("string");
+  const MASTER = "ppt/slideMasters/slideMaster1.xml";
+  const LAYOUT = "ppt/slideLayouts/slideLayout1.xml";
+
+  for (const path of [MASTER, LAYOUT]) {
+    const original = await part(before, path);
+    assert.equal(await part(after, path), original.replace("<p:nvPr/></p:nvSpPr>", '<p:nvPr userDrawn="1"/></p:nvSpPr>'));
+  }
+  for (const n of [1, 2]) {
+    const original = await part(before, `ppt/slides/slide${n}.xml`);
+    assert.ok(original.includes('<a:schemeClr val="bg2"/>'));
+    assert.equal(await part(after, `ppt/slides/slide${n}.xml`), original.replace('<a:schemeClr val="bg2"/>', '<a:schemeClr val="dk2"/>'));
+  }
+  assert.equal(await sanitizePptx(output), output, "a second pass finds nothing to fix");
+});
+
+test("template shapes are left alone when a slide hides them", async () => {
+  const zip = await JSZip.loadAsync(await readFile(TEMPLATE));
+  const slide = await zip.file("ppt/slides/slide1.xml").async("string");
+  zip.file("ppt/slides/slide1.xml", slide.replace("<p:sld ", '<p:sld showMasterSp="0" '));
+  const after = await JSZip.loadAsync(await sanitizePptx(await zip.generateAsync({ type: "arraybuffer" })));
+  assert.ok(!(await after.file("ppt/slideMasters/slideMaster1.xml").async("string")).includes("userDrawn"));
+});

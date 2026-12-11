@@ -48,25 +48,21 @@ import { FullPageSpinner } from "@/components/shared/full-page-spinner";
 import { ErrorState } from "@/components/shared/error-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CourseStatusBadge, StatusBadge } from "@/components/shared/status-badge";
-import { CourseLessonsManager } from "@/components/tutor/course-lessons-manager";
-import { CourseFilesManager } from "@/components/tutor/course-files-manager";
-import { CourseStudentsManager } from "@/components/tutor/course-students-manager";
+import { CourseLessonsManager } from "@/components/courses/course-lessons-manager";
+import { CourseFilesManager } from "@/components/courses/course-files-manager";
+import { CourseStudentsManager } from "@/components/courses/course-students-manager";
 import { CourseAssessmentsManager } from "@/components/assessments/course-assessments-manager";
-import { CoverImagePicker, ProgressionModeField } from "@/components/courses/course-create-form";
+import { CoverImagePicker, ProgressionModeField } from "@/components/courses/course-fields";
 import { ReassignTutorDialog } from "@/components/master/reassign-tutor-dialog";
 import { DeactivateCourseDialog } from "@/components/master/deactivate-course-dialog";
+import { useCourseActions, type CourseAction } from "@/components/courses/use-course-actions";
 import { Label } from "@/components/ui/label";
-import {
-  masterCoursesApi,
-  removeCourseThumbnail,
-  tutorCoursesApi,
-  uploadCourseThumbnail,
-} from "@/lib/api/courses.api";
+import { removeCourseThumbnail, tutorCoursesApi, uploadCourseThumbnail } from "@/lib/api/courses.api";
 import { formatDate, pluralize } from "@/lib/utils/format";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CourseStatus } from "@/types/course";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 const updateCourseSchema = z.object({
   title: z.string().trim().min(1, "Course title is required").max(160, "Keep the title under 160 characters"),
@@ -80,7 +76,6 @@ const updateCourseSchema = z.object({
 type UpdateCourseValues = z.infer<typeof updateCourseSchema>;
 type TabValue = "lessons" | "files" | "assessments" | "students" | "details";
 const TABS: TabValue[] = ["lessons", "files", "assessments", "students", "details"];
-type ConfirmAction = "publish" | "unpublish" | "archive" | "delete" | "reactivate";
 
 export interface CourseEditorProps {
   courseId: string;
@@ -94,7 +89,7 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [confirmAction, setConfirmAction] = React.useState<ConfirmAction | null>(null);
+  const [confirmAction, setConfirmAction] = React.useState<CourseAction | null>(null);
   const [reassignOpen, setReassignOpen] = React.useState(false);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
 
@@ -163,7 +158,7 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
       toast.success("Course details saved");
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't save the course. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save the course. Please try again.")),
   });
 
   // The course already exists here, so a chosen cover goes straight to the
@@ -179,7 +174,7 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
       invalidate();
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't upload the cover image. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't upload the cover image. Please try again.")),
   });
 
   const removeThumbnailMutation = useMutation({
@@ -191,59 +186,17 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
       invalidate();
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't remove the cover image. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't remove the cover image. Please try again.")),
   });
 
-  const publishMutation = useMutation({
-    mutationFn: () => tutorCoursesApi.publish(courseId),
-    onSuccess: () => {
-      toast.success("Course published. Enrolled students can now open it.");
+  const actionMutation = useCourseActions({
+    onSuccess: (action) => {
       invalidate();
+      if (action === "delete") router.push(basePath);
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't publish the course. Please try again."),
     onSettled: () => setConfirmAction(null),
   });
-
-  const unpublishMutation = useMutation({
-    mutationFn: () => tutorCoursesApi.unpublish(courseId),
-    onSuccess: () => {
-      toast.success("Course moved back to draft. Students can no longer open it.");
-      invalidate();
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't unpublish the course. Please try again."),
-    onSettled: () => setConfirmAction(null),
-  });
-
-  const archiveMutation = useMutation({
-    mutationFn: () => tutorCoursesApi.archive(courseId),
-    onSuccess: () => {
-      toast.success("Course archived");
-      invalidate();
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't archive the course. Please try again."),
-    onSettled: () => setConfirmAction(null),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => tutorCoursesApi.remove(courseId),
-    onSuccess: () => {
-      toast.success("Course deleted");
-      invalidate();
-      router.push(basePath);
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't delete the course. Please try again."),
-    onSettled: () => setConfirmAction(null),
-  });
-
-  const reactivateMutation = useMutation({
-    mutationFn: () => masterCoursesApi.reactivate(courseId),
-    onSuccess: () => {
-      toast.success("Course reactivated as a draft. Publish it when it is ready.");
-      invalidate();
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't reactivate the course. Please try again."),
-    onSettled: () => setConfirmAction(null),
-  });
+  const runAction = (action: CourseAction) => actionMutation.mutate({ action, courseId });
 
   if (courseQuery.isLoading) return <FullPageSpinner />;
   if (courseQuery.isError || !courseQuery.data) {
@@ -583,8 +536,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
         title={isArchived ? `Restore and publish "${course.title}"?` : `Publish "${course.title}"?`}
         description={`Enrolled students will be able to open the course and its ${pluralize(course.lessonsCount, "lesson")}. You can unpublish at any time.`}
         confirmLabel={isArchived ? "Restore and publish" : "Publish"}
-        isLoading={publishMutation.isPending}
-        onConfirm={() => publishMutation.mutate()}
+        isLoading={actionMutation.isPending}
+        onConfirm={() => runAction("publish")}
       />
       <ConfirmDialog
         open={confirmAction === "unpublish"}
@@ -592,8 +545,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
         title={`Unpublish "${course.title}"?`}
         description={`The course goes back to draft. ${pluralize(course.enrollmentsCount, "enrolled student")} will no longer be able to open it until it is published again.`}
         confirmLabel="Unpublish"
-        isLoading={unpublishMutation.isPending}
-        onConfirm={() => unpublishMutation.mutate()}
+        isLoading={actionMutation.isPending}
+        onConfirm={() => runAction("unpublish")}
       />
       <ConfirmDialog
         open={confirmAction === "archive"}
@@ -601,8 +554,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
         title={`Archive "${course.title}"?`}
         description="Archived courses are hidden from new enrolments but students already enrolled keep access. You can restore it later."
         confirmLabel="Archive"
-        isLoading={archiveMutation.isPending}
-        onConfirm={() => archiveMutation.mutate()}
+        isLoading={actionMutation.isPending}
+        onConfirm={() => runAction("archive")}
       />
       <ConfirmDialog
         open={confirmAction === "delete"}
@@ -611,8 +564,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
         description={`This permanently deletes the course, its ${pluralize(course.lessonsCount, "lesson")} and ${pluralize(course.filesCount, "file")}. ${pluralize(course.enrollmentsCount, "enrolled student")} will lose access. This cannot be undone.`}
         confirmLabel="Delete course"
         destructive
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => deleteMutation.mutate()}
+        isLoading={actionMutation.isPending}
+        onConfirm={() => runAction("delete")}
       />
 
       {isMaster ? (
@@ -623,8 +576,8 @@ function CourseEditorContent({ courseId, basePath, isMaster }: CourseEditorProps
             title={`Reactivate "${course.title}"?`}
             description="The course comes back as a draft: the tutor can edit it straight away, and students see it again once it is published."
             confirmLabel="Reactivate"
-            isLoading={reactivateMutation.isPending}
-            onConfirm={() => reactivateMutation.mutate()}
+            isLoading={actionMutation.isPending}
+            onConfirm={() => runAction("reactivate")}
           />
           <ReassignTutorDialog course={course} open={reassignOpen} onOpenChange={setReassignOpen} />
           <DeactivateCourseDialog course={course} open={deactivateOpen} onOpenChange={setDeactivateOpen} />

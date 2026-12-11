@@ -6,9 +6,9 @@ import type {
   CreateQueryPayload,
   QueryDetail,
   QueryListParams,
-  QueryStaffRole,
   QuerySummary,
 } from "@/types/query";
+import type { StaffRole } from "@/types/auth";
 
 /**
  * The student's own threads: they are the only role that can raise a query and
@@ -41,7 +41,7 @@ export const studentQueriesApi = {
  * course; the two controllers are identical apart from the prefix, so one
  * factory serves both. Staff reply — there is deliberately no resolve route.
  */
-function createStaffQueriesApi(role: QueryStaffRole) {
+function createStaffQueriesApi(role: StaffRole) {
   const base = `/${role}`;
   return {
     role,
@@ -66,6 +66,6 @@ export const masterQueriesApi = createStaffQueriesApi("master");
 export type StaffQueriesApi = ReturnType<typeof createStaffQueriesApi>;
 
 /** Picks the controller pair that matches the signed-in staff role. */
-export function staffQueriesApiFor(role: QueryStaffRole): StaffQueriesApi {
+export function staffQueriesApiFor(role: StaffRole): StaffQueriesApi {
   return role === "master" ? masterQueriesApi : tutorQueriesApi;
 }

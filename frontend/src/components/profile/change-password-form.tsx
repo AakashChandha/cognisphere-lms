@@ -18,7 +18,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { authApi } from "@/lib/api/auth.api";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 const changePasswordSchema = z
   .object({
@@ -47,7 +47,7 @@ export function ChangePasswordForm() {
       form.reset();
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : "Failed to change password");
+      toast.error(apiErrorMessage(error, "Failed to change password"));
     },
   });
 

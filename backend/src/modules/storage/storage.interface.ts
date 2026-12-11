@@ -17,6 +17,18 @@ export interface UploadFileInput {
   folder: string;
 }
 
+/** An upload Multer has already streamed to disk, as the feature services receive it. */
+export interface UploadFileArgs {
+  tempPath: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export function toUploadArgs(file: Express.Multer.File): UploadFileArgs {
+  return { tempPath: file.path, originalName: file.originalname, mimeType: file.mimetype, sizeBytes: file.size };
+}
+
 /**
  * Storage abstraction so the business logic (CourseFiles module) never talks
  * to a concrete backend directly. Today `LocalStorageService` implements

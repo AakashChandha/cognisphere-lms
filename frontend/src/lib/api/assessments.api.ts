@@ -9,7 +9,6 @@ import type {
   AttemptDetail,
   AttemptSummary,
   AttemptsQuery,
-  AuthoringRole,
   CreateAssessmentPayload,
   GradeAttemptPayload,
   QuestionPayload,
@@ -18,6 +17,7 @@ import type {
   SubmitMcqPayload,
   UpdateAssessmentPayload,
 } from "@/types/assessment";
+import type { StaffRole } from "@/types/auth";
 
 /** Question papers and submissions are PDF or Word; the API accepts nothing else. */
 export const DOCUMENT_ACCEPT = ".pdf,.docx";
@@ -64,7 +64,7 @@ function uploadPdf<T>(path: string, file: File, onProgress?: (percent: number) =
  * everything; the two controllers are identical apart from the prefix, so one
  * factory serves both.
  */
-function createAuthoringApi(role: AuthoringRole) {
+function createAuthoringApi(role: StaffRole) {
   const base = `/${role}`;
   return {
     role,
@@ -175,7 +175,7 @@ export const masterAssessmentsApi = createAuthoringApi("master");
 export type AssessmentsAuthoringApi = ReturnType<typeof createAuthoringApi>;
 
 /** Picks the controller pair that matches the signed-in role. */
-export function assessmentsApiFor(role: AuthoringRole): AssessmentsAuthoringApi {
+export function assessmentsApiFor(role: StaffRole): AssessmentsAuthoringApi {
   return role === "master" ? masterAssessmentsApi : tutorAssessmentsApi;
 }
 

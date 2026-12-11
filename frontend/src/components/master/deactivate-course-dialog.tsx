@@ -29,7 +29,7 @@ import {
 import { masterCoursesApi } from "@/lib/api/courses.api";
 import { cn } from "@/lib/utils";
 import type { Course } from "@/types/course";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 const REASON_MIN = 3;
 const REASON_MAX = 500;
@@ -76,7 +76,7 @@ export function DeactivateCourseDialog({ course, open, onOpenChange }: Deactivat
       onOpenChange(false);
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't deactivate the course. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't deactivate the course. Please try again.")),
   });
 
   return (

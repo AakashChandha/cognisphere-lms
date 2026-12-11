@@ -26,6 +26,7 @@ import { AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface
 import { AuditLogService } from '../audit-logs/audit-log.service';
 import { CourseFilesService } from './course-files.service';
 import { CourseThumbnailResponseDto } from './dto/course-thumbnail-response.dto';
+import { toUploadArgs } from '../storage/storage.interface';
 
 /**
  * Cover image upload. Lives in the course-files module because it reuses the
@@ -64,12 +65,7 @@ export class TutorCourseThumbnailController {
       throw new BadRequestException('No image was uploaded');
     }
 
-    const result = await this.filesService.uploadThumbnail(user.id, courseId, {
-      tempPath: file.path,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-    });
+    const result = await this.filesService.uploadThumbnail(user.id, courseId, toUploadArgs(file));
 
     await this.auditLog.record({
       actorId: user.id,

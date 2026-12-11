@@ -1,6 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { tokenStorage } from "@/lib/auth/token-storage";
-import { ApiError, type ApiEnvelope } from "@/types/api";
+import { ApiError, type ApiEnvelope, type PaginatedData } from "@/types/api";
 import type { AuthTokens } from "@/types/auth";
 
 /**
@@ -140,7 +140,7 @@ export async function unwrap<T>(promise: Promise<{ data: ApiEnvelope<T> }>): Pro
 /** Unwraps a paginated response into `{ items, meta }`. */
 export async function unwrapPaginated<T>(
   promise: Promise<{ data: ApiEnvelope<T[]> }>,
-): Promise<{ items: T[]; meta: NonNullable<ApiEnvelope<T[]>["pagination"]> }> {
+): Promise<PaginatedData<T>> {
   const response = await promise;
   if (!response.data.success) {
     throw new ApiError(response.data.message, 0, response.data.errors);

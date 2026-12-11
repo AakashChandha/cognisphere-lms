@@ -3,16 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { QueryStatusBadge } from "@/components/queries/query-badges";
@@ -20,28 +13,25 @@ import { masterCoursesApi, tutorCoursesApi } from "@/lib/api/courses.api";
 import { staffQueriesApiFor } from "@/lib/api/queries.api";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { formatDateTime, formatRelativeTime } from "@/lib/utils/format";
-import type { QueryStaffRole, QueryStatus, QuerySummary } from "@/types/query";
+import type { QueryStatus, QuerySummary } from "@/types/query";
+import type { StaffRole } from "@/types/auth";
 
 const ALL_STATUSES = "ALL";
 const ALL_COURSES = "ALL";
 
-const STATUS_FILTERS: { value: string; label: string }[] = [
-  { value: "OPEN", label: "Open — needs a reply" },
-  { value: ALL_STATUSES, label: "All questions" },
-  { value: "ANSWERED", label: "Answered — with the student" },
-  { value: "RESOLVED", label: "Resolved" },
-];
-
-const STATUS_ITEMS: Record<string, string> = Object.fromEntries(
-  STATUS_FILTERS.map((filter) => [filter.value, filter.label]),
-);
+const STATUS_ITEMS: Record<string, string> = {
+  OPEN: "Open — needs a reply",
+  [ALL_STATUSES]: "All questions",
+  ANSWERED: "Answered — with the student",
+  RESOLVED: "Resolved",
+};
 
 /**
  * The staff work queue: every question a tutor can see (their own courses) or
  * an admin can see (all courses). The API sorts OPEN threads first, so the
  * oldest unanswered question is never buried under resolved ones.
  */
-export function QueriesInbox({ role }: { role: QueryStaffRole }) {
+export function QueriesInbox({ role }: { role: StaffRole }) {
   const router = useRouter();
   const api = React.useMemo(() => staffQueriesApiFor(role), [role]);
   const { page, pageSize, search, setPage, setPageSize, setSearch } = usePaginationState();
@@ -131,56 +121,27 @@ export function QueriesInbox({ role }: { role: QueryStaffRole }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by question or student" />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="queries-status-filter" className="text-xs text-muted-foreground">
-            Status
-          </Label>
-          <Select
-            items={STATUS_ITEMS}
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value ?? "OPEN");
-              setPage(1);
-            }}
-          >
-            <SelectTrigger id="queries-status-filter" className="w-full sm:w-60">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_FILTERS.map((filter) => (
-                <SelectItem key={filter.value} value={filter.value}>
-                  {filter.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterSelect
+          label="Status"
+          items={STATUS_ITEMS}
+          value={status}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+          className="w-full sm:w-60"
+        />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="queries-course-filter" className="text-xs text-muted-foreground">
-            Course
-          </Label>
-          <Select
-            items={courseItems}
-            value={courseFilter}
-            onValueChange={(value) => {
-              setCourseFilter(value ?? ALL_COURSES);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger id="queries-course-filter" className="w-full sm:w-72">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_COURSES}>All courses</SelectItem>
-              {courses.map((course) => (
-                <SelectItem key={course.id} value={course.id}>
-                  {course.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterSelect
+          label="Course"
+          items={courseItems}
+          value={courseFilter}
+          onChange={(value) => {
+            setCourseFilter(value);
+            setPage(1);
+          }}
+          className="w-full sm:w-72"
+        />
       </div>
 
       <DataTable

@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { MulterModuleAsyncOptions } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { AppConfigService } from '../../config/app-config.service';
 import { LocalStorageService } from './local-storage.service';
 import { StreamTokenService } from './stream-token.service';
 import { STORAGE_SERVICE } from './storage.interface';
@@ -22,3 +25,17 @@ import { STORAGE_SERVICE } from './storage.interface';
   exports: [STORAGE_SERVICE, LocalStorageService, StreamTokenService],
 })
 export class StorageModule {}
+
+/**
+ * Multer streams every upload straight to disk inside the storage volume and
+ * rejects anything over the configured size before it is fully received, so
+ * large files never sit in memory.
+ */
+export const diskUploadOptions: MulterModuleAsyncOptions = {
+  imports: [StorageModule],
+  inject: [AppConfigService, LocalStorageService],
+  useFactory: (config: AppConfigService, localStorage: LocalStorageService) => ({
+    storage: diskStorage({ destination: localStorage.tempDir }),
+    limits: { fileSize: config.storage.maxFileSizeBytes, files: 1 },
+  }),
+};

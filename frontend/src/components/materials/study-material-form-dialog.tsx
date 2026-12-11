@@ -36,6 +36,7 @@ import {
 import { formatFileSize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { StudyMaterial } from "@/types/study-material";
+import type { CourseOption } from "@/types/course";
 
 /** Mirrors the course-file pipeline: only types a student can view in-browser. */
 export const MATERIAL_ACCEPTED_TYPES =
@@ -49,11 +50,6 @@ const materialSchema = z.object({
 });
 
 export type StudyMaterialFormValues = z.infer<typeof materialSchema>;
-
-export interface CourseOption {
-  id: string;
-  title: string;
-}
 
 interface StudyMaterialFormDialogProps {
   open: boolean;

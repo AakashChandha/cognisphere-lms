@@ -3,23 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, MoreHorizontal, Pencil, UploadCloud, Archive, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
+import { FilterSelect } from "@/components/shared/filter-select";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CourseStatusBadge } from "@/components/shared/status-badge";
+import { useCourseActions, type CourseAction } from "@/components/courses/use-course-actions";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +24,6 @@ import { usePaginationState } from "@/hooks/use-pagination-state";
 import { tutorCoursesApi } from "@/lib/api/courses.api";
 import { formatDate, pluralize } from "@/lib/utils/format";
 import { CourseStatus, type Course } from "@/types/course";
-import { ApiError } from "@/types/api";
 
 const STATUS_ITEMS: Record<string, string> = {
   ALL: "All statuses",
@@ -45,7 +38,7 @@ export default function TutorCoursesPage() {
   const queryClient = useQueryClient();
   const { page, pageSize, search, setPage, setPageSize, setSearch } = usePaginationState();
   const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
-  const [pendingAction, setPendingAction] = React.useState<{ course: Course; type: "publish" | "archive" | "delete" } | null>(null);
+  const [pendingAction, setPendingAction] = React.useState<{ course: Course; type: CourseAction } | null>(null);
 
   const queryKey = ["tutor", "courses", { page, pageSize, search, statusFilter }];
 
@@ -60,33 +53,8 @@ export default function TutorCoursesPage() {
       }),
   });
 
-  const publishMutation = useMutation({
-    mutationFn: (id: string) => tutorCoursesApi.publish(id),
-    onSuccess: () => {
-      toast.success("Course published");
-      void queryClient.invalidateQueries({ queryKey: ["tutor", "courses"] });
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Failed to publish course"),
-    onSettled: () => setPendingAction(null),
-  });
-
-  const archiveMutation = useMutation({
-    mutationFn: (id: string) => tutorCoursesApi.archive(id),
-    onSuccess: () => {
-      toast.success("Course archived");
-      void queryClient.invalidateQueries({ queryKey: ["tutor", "courses"] });
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Failed to archive course"),
-    onSettled: () => setPendingAction(null),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => tutorCoursesApi.remove(id),
-    onSuccess: () => {
-      toast.success("Course deleted");
-      void queryClient.invalidateQueries({ queryKey: ["tutor", "courses"] });
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Failed to delete course"),
+  const actionMutation = useCourseActions({
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["tutor", "courses"] }),
     onSettled: () => setPendingAction(null),
   });
 
@@ -171,18 +139,7 @@ export default function TutorCoursesPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search courses..." />
-        <Select items={STATUS_ITEMS} value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? "ALL")}>
-          <SelectTrigger className="w-full sm:w-40">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(STATUS_ITEMS).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterSelect items={STATUS_ITEMS} value={statusFilter} onChange={setStatusFilter} className="w-full sm:w-40" />
       </div>
 
       <DataTable
@@ -223,9 +180,9 @@ export default function TutorCoursesPage() {
         title={pendingAction ? `Publish "${pendingAction.course.title}"?` : "Publish this course?"}
         description="Students you enrol will be able to open the course. You can unpublish at any time."
         confirmLabel="Publish"
-        isLoading={publishMutation.isPending}
+        isLoading={actionMutation.isPending}
         onConfirm={() => {
-          if (pendingAction) publishMutation.mutate(pendingAction.course.id);
+          if (pendingAction) actionMutation.mutate({ action: "publish", courseId: pendingAction.course.id });
         }}
       />
       <ConfirmDialog
@@ -234,9 +191,9 @@ export default function TutorCoursesPage() {
         title={pendingAction ? `Archive "${pendingAction.course.title}"?` : "Archive this course?"}
         description="Archived courses are hidden from new enrolments but students already enrolled keep access."
         confirmLabel="Archive"
-        isLoading={archiveMutation.isPending}
+        isLoading={actionMutation.isPending}
         onConfirm={() => {
-          if (pendingAction) archiveMutation.mutate(pendingAction.course.id);
+          if (pendingAction) actionMutation.mutate({ action: "archive", courseId: pendingAction.course.id });
         }}
       />
       <ConfirmDialog
@@ -250,9 +207,9 @@ export default function TutorCoursesPage() {
         }
         confirmLabel="Delete course"
         destructive
-        isLoading={deleteMutation.isPending}
+        isLoading={actionMutation.isPending}
         onConfirm={() => {
-          if (pendingAction) deleteMutation.mutate(pendingAction.course.id);
+          if (pendingAction) actionMutation.mutate({ action: "delete", courseId: pendingAction.course.id });
         }}
       />
     </div>

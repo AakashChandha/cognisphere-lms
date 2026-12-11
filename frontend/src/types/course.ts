@@ -6,16 +6,17 @@ export enum CourseStatus {
   DEACTIVATED = "DEACTIVATED",
 }
 
+/** A course as listed in a picker. */
+export interface CourseOption {
+  id: string;
+  title: string;
+}
+
 /**
  * `FREE` - students open lessons in any order.
  * `SEQUENTIAL` - a lesson stays locked until every earlier lesson is complete.
  */
 export type CourseProgressionMode = "FREE" | "SEQUENTIAL";
-
-export const PROGRESSION_MODE_LABEL: Record<CourseProgressionMode, string> = {
-  FREE: "Students can move freely between lessons",
-  SEQUENTIAL: "Students must finish each lesson before the next unlocks",
-};
 
 export interface CourseTutorSummary {
   id: string;

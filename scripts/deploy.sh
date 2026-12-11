@@ -23,7 +23,7 @@ docker compose up -d --remove-orphans
 
 log "Removing old images and stale build cache"
 docker image prune -f >/dev/null
-docker builder prune -f --filter until=168h >/dev/null
+docker builder prune -f --keep-storage 3GB >/dev/null
 
 site="$(envval SITE_ADDRESS)"
 case "$site" in

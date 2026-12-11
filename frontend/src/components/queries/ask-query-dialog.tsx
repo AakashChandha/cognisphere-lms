@@ -36,6 +36,7 @@ import {
 import { QUERY_BODY_MAX } from "@/components/queries/query-reply-box";
 import { studentLessonsApi } from "@/lib/api/lessons.api";
 import type { CreateQueryPayload } from "@/types/query";
+import type { CourseOption } from "@/types/course";
 
 /** Sentinel for "this is about the course as a whole", which the API stores as null. */
 const WHOLE_COURSE = "__whole_course__";
@@ -58,16 +59,11 @@ const askSchema = z.object({
 
 type AskQueryFormValues = z.infer<typeof askSchema>;
 
-export interface QueryCourseOption {
-  id: string;
-  title: string;
-}
-
 interface AskQueryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The courses this student is enrolled in. */
-  courses: QueryCourseOption[];
+  courses: CourseOption[];
   coursesLoading?: boolean;
   isSubmitting: boolean;
   onSubmit: (payload: CreateQueryPayload) => void;

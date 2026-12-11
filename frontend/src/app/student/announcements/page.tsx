@@ -7,12 +7,10 @@ import { SearchInput } from "@/components/shared/search-input";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AudienceBadge } from "@/components/shared/status-badge";
+import { AnnouncementCard } from "@/components/announcements/announcement-card";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { announcementsApi } from "@/lib/api/announcements.api";
-import { formatDateTime } from "@/lib/utils/format";
 
 export default function StudentAnnouncementsPage() {
   const { page, pageSize, search, setPage, setPageSize, setSearch } = usePaginationState();
@@ -41,20 +39,7 @@ export default function StudentAnnouncementsPage() {
         <>
           <div className="space-y-3">
             {data!.items.map((announcement) => (
-              <Card key={announcement.id}>
-                <CardContent className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-medium text-foreground">{announcement.title}</h3>
-                    <AudienceBadge audience={announcement.audience} />
-                  </div>
-                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{announcement.content}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {announcement.authorName}
-                    {announcement.courseTitle ? ` · ${announcement.courseTitle}` : ""} ·{" "}
-                    {formatDateTime(announcement.createdAt)}
-                  </p>
-                </CardContent>
-              </Card>
+              <AnnouncementCard key={announcement.id} announcement={announcement} />
             ))}
           </div>
           <PaginationControls meta={data!.meta} onPageChange={setPage} onPageSizeChange={setPageSize} />

@@ -59,13 +59,6 @@ export interface QueryUserParams {
   role?: AppRole;
 }
 
-export interface Role {
-  id: string;
-  name: AppRole;
-  description: string | null;
-  createdAt: string;
-}
-
 export interface Profile {
   id: string;
   email: string;

@@ -24,7 +24,7 @@ import { FullPageSpinner } from "@/components/shared/full-page-spinner";
 import { authApi } from "@/lib/api/auth.api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getHomePathForRoles } from "@/lib/constants/roles";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 const schema = z
   .object({
@@ -72,7 +72,7 @@ export default function ChangePasswordPage() {
       if (user) router.replace(getHomePathForRoles(user.roles));
     },
     onError: (error) => {
-      setFormError(error instanceof ApiError ? error.message : "Couldn't change the password. Please try again.");
+      setFormError(apiErrorMessage(error, "Couldn't change the password. Please try again."));
     },
   });
 

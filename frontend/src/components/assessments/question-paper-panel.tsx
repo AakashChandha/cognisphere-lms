@@ -10,12 +10,13 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { AssessmentFileViewerDialog } from "@/components/assessments/assessment-file-viewer";
 import { DOCUMENT_ACCEPT, PDF_MAX_BYTES, assessmentsApiFor } from "@/lib/api/assessments.api";
 import { formatFileSize } from "@/lib/utils/format";
-import { ApiError } from "@/types/api";
-import type { AssessmentFileRef, AuthoringRole } from "@/types/assessment";
+import { apiErrorMessage } from "@/types/api";
+import type { AssessmentFileRef } from "@/types/assessment";
+import type { StaffRole } from "@/types/auth";
 
 interface QuestionPaperPanelProps {
   assessmentId: string;
-  role: AuthoringRole;
+  role: StaffRole;
   questionPaper: AssessmentFileRef | null;
   readOnly?: boolean;
   onChanged: () => void;
@@ -43,7 +44,7 @@ export function QuestionPaperPanel({
     },
     onError: (error) => {
       setProgress(0);
-      toast.error(error instanceof ApiError ? error.message : "Couldn't upload the paper. Please try again.");
+      toast.error(apiErrorMessage(error, "Couldn't upload the paper. Please try again."));
     },
   });
 
@@ -55,7 +56,7 @@ export function QuestionPaperPanel({
       onChanged();
     },
     onError: (error) =>
-      toast.error(error instanceof ApiError ? error.message : "Couldn't remove the paper. Please try again."),
+      toast.error(apiErrorMessage(error, "Couldn't remove the paper. Please try again.")),
   });
 
   return (

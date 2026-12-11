@@ -4,10 +4,10 @@ import type { ApiEnvelope } from "@/types/api";
 import type { PreviewFile } from "@/types/course-file";
 import type {
   StudyMaterial,
-  StudyMaterialManagerRole,
   StudyMaterialQuery,
   UpdateStudyMaterialPayload,
 } from "@/types/study-material";
+import type { StaffRole } from "@/types/auth";
 
 /**
  * Turn a study material into something the shared preview pane can open. The
@@ -16,7 +16,7 @@ import type {
  */
 export function studyMaterialToPreviewFile(
   material: StudyMaterial,
-  role: StudyMaterialManagerRole | "student",
+  role: StaffRole | "student",
 ): PreviewFile {
   return {
     id: material.id,
@@ -28,7 +28,7 @@ export function studyMaterialToPreviewFile(
 }
 
 /** Upload / edit / delete side, mounted identically under `/tutor` and `/master`. */
-export function studyMaterialsApi(role: StudyMaterialManagerRole) {
+export function studyMaterialsApi(role: StaffRole) {
   return {
     list(params: StudyMaterialQuery) {
       return unwrapPaginated(

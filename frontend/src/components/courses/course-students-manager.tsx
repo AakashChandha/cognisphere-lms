@@ -22,7 +22,7 @@ import { tutorCoursesApi } from "@/lib/api/courses.api";
 import { tutorsApi } from "@/lib/api/tutors.api";
 import { getInitials } from "@/lib/utils/format";
 import type { Student } from "@/types/people";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 interface CourseStudentsManagerProps {
   courseId: string;
@@ -59,7 +59,7 @@ export function CourseStudentsManager({ courseId, readOnly = false }: CourseStud
       toast.success("Student enrolled");
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Failed to enroll student"),
+    onError: (error) => toast.error(apiErrorMessage(error, "Failed to enroll student")),
   });
 
   const unenrollMutation = useMutation({
@@ -69,7 +69,7 @@ export function CourseStudentsManager({ courseId, readOnly = false }: CourseStud
       setUnenrollTarget(null);
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Failed to remove student"),
+    onError: (error) => toast.error(apiErrorMessage(error, "Failed to remove student")),
   });
 
   const enrolledIds = new Set((enrolled?.items ?? []).map((s) => s.id));

@@ -33,7 +33,7 @@ import { tutorFilesApi } from "@/lib/api/course-files.api";
 import { tutorLessonsApi } from "@/lib/api/lessons.api";
 import { formatDate, formatFileSize } from "@/lib/utils/format";
 import type { CourseFile } from "@/types/course-file";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 // Mirrors the backend default (MAX_FILE_SIZE_BYTES); Multer also enforces it.
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
@@ -87,7 +87,7 @@ export function CourseFilesManager({ courseId, readOnly = false }: CourseFilesMa
       toast.success(`"${uploaded.originalName}" uploaded`);
       invalidate();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "The upload failed. Check your connection and try again.");
+      toast.error(apiErrorMessage(error, "The upload failed. Check your connection and try again."));
       throw error;
     } finally {
       setIsUploading(false);
@@ -105,7 +105,7 @@ export function CourseFilesManager({ courseId, readOnly = false }: CourseFilesMa
       );
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't move the file. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't move the file. Please try again.")),
   });
 
   const deleteMutation = useMutation({
@@ -115,7 +115,7 @@ export function CourseFilesManager({ courseId, readOnly = false }: CourseFilesMa
       setDeleteTarget(null);
       invalidate();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't delete the file. Please try again."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the file. Please try again.")),
   });
 
   return (

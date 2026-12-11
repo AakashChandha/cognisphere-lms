@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/auth/auth-context";
 import { AppRole } from "@/types/auth";
 import { signatureApi } from "@/lib/api/signature.api";
-import { ApiError } from "@/types/api";
+import { apiErrorMessage } from "@/types/api";
 
 const WIDTH = 480;
 const HEIGHT = 160;
@@ -29,13 +29,13 @@ export function SignaturePad({ onSaved }: { onSaved?: () => void }) {
       void queryClient.invalidateQueries({ queryKey: ["signature"] });
       onSaved?.();
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't save the signature."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save the signature.")),
   });
 
   const directorMutation = useMutation({
     mutationFn: signatureApi.setDirector,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["signature"] }),
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't save that."),
+    onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save that.")),
   });
 
   const context = () => canvasRef.current!.getContext("2d")!;

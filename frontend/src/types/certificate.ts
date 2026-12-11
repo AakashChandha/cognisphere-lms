@@ -1,4 +1,5 @@
 export interface Certificate {
+  id: string;
   serial: number;
   studentName: string;
   courseTitle: string;
@@ -14,3 +15,6 @@ export interface CertificateStatus {
   awaitingSignature: boolean;
   certificate: Certificate | null;
 }
+
+/** Public view of a certificate, as returned to anyone scanning its QR code. */
+export type VerifiedCertificate = Pick<Certificate, "serial" | "studentName" | "courseTitle" | "completedAt"> & { issuedAt: string };

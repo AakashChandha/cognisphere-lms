@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { PaginatedResult } from '../../common/interfaces/paginated-result.interface';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
-import { StudentResponseDto } from '../students/dto/student-response.dto';
+import { StudentResponseDto, toStudentResponseDto } from '../students/dto/student-response.dto';
 import { StudentsService } from '../students/students.service';
 import { StudentProgressDetailDto } from '../students/dto/student-progress.dto';
 import { TutorResponseDto } from './dto/tutor-response.dto';
@@ -67,7 +67,7 @@ export class TutorsService {
   async getDashboard(userId: string): Promise<TutorDashboardDto> {
     const tutor = await this.findByUserIdOrThrow(userId);
 
-    const [courseCounts, totalLessons, totalFiles, distinctStudents, courses, recentEnrollments] = await Promise.all([
+    const [courseCounts, totalLessons, totalFiles, totalStudents, courses, recentEnrollments] = await Promise.all([
       this.prisma.course.groupBy({
         by: ['status'],
         where: { tutorId: tutor.id },
@@ -79,11 +79,7 @@ export class TutorsService {
       this.prisma.courseFile.count({
         where: { course: { tutorId: tutor.id }, purpose: FilePurpose.LESSON_MATERIAL },
       }),
-      this.prisma.enrollment.findMany({
-        where: { course: { tutorId: tutor.id } },
-        distinct: ['studentId'],
-        select: { studentId: true },
-      }),
+      this.prisma.student.count({ where: { enrollments: { some: { course: { tutorId: tutor.id } } } } }),
       this.prisma.course.findMany({
         where: { tutorId: tutor.id },
         include: { _count: { select: { lessons: true, enrollments: true } } },
@@ -114,7 +110,7 @@ export class TutorsService {
       draftCourses: countByStatus(CourseStatus.DRAFT),
       publishedCourses: countByStatus(CourseStatus.PUBLISHED),
       archivedCourses: countByStatus(CourseStatus.ARCHIVED),
-      totalStudents: distinctStudents.length,
+      totalStudents,
       totalLessons,
       totalFiles,
       needsAttention: courses
@@ -168,18 +164,7 @@ export class TutorsService {
     ]);
 
     return buildPaginatedResult(
-      students.map((s) => ({
-        id: s.id,
-        userId: s.userId,
-        firstName: s.user.firstName,
-        lastName: s.user.lastName,
-        email: s.user.email,
-        phone: s.phone,
-        avatarUrl: s.user.avatarUrl,
-        isActive: s.user.isActive,
-        enrolledCoursesCount: s._count.enrollments,
-        createdAt: s.createdAt,
-      })),
+      students.map(toStudentResponseDto),
       totalItems,
       query.page,
       query.pageSize,
