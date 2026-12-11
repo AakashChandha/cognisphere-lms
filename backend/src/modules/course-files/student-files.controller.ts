@@ -43,9 +43,7 @@ export class StudentFilesController {
   }
 
   @Get(':id/stream-url')
-  @ApiOperation({
-    summary: 'Get a short-lived URL the browser can open directly (video playback, PDF preview)',
-  })
+  @ApiOperation({ summary: 'Get a short-lived URL the browser can play directly (video only)' })
   @ApiOkResponse({ type: FileStreamUrlDto })
   getStreamUrl(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.filesService.createStreamUrlForStudent(user.id, id);
@@ -53,20 +51,10 @@ export class StudentFilesController {
 
   @Get(':id')
   @ApiOperation({
-    summary: 'Fetch a course material file with the Bearer token (used for PPTX preview and downloads)',
+    summary: 'Fetch a course material file with the Bearer token (PDF/PPTX preview)',
   })
   async download(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
     const file = await this.filesService.getForStudentDownload(user.id, id);
-    const absolutePath = this.localStorage.resolveAbsolutePath(file.storageKey);
-
-    // `inline` lets the browser PDF viewer (and our frontend blob preview)
-    // render the file; the student UI still forces a save via `<a download>`
-    // when the user clicks Download.
-    res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename="${encodeURIComponent(file.originalName)}"`,
-    );
-    return res.sendFile(absolutePath);
+    this.localStorage.sendPrivate(res, file);
   }
 }

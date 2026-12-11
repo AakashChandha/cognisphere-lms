@@ -153,9 +153,9 @@ export function StudyMaterialsManager({ role }: StudyMaterialsManagerProps) {
             className="mt-0.5 size-4 shrink-0"
           />
           <div className="min-w-0">
-            <p className="max-w-64 truncate font-medium text-foreground">{material.title}</p>
+            <p className="max-w-sm truncate font-medium text-foreground">{material.title}</p>
             {material.description ? (
-              <p className="max-w-64 truncate text-xs text-muted-foreground">{material.description}</p>
+              <p className="max-w-sm truncate text-xs text-muted-foreground">{material.description}</p>
             ) : null}
           </div>
         </div>
@@ -235,8 +235,12 @@ export function StudyMaterialsManager({ role }: StudyMaterialsManagerProps) {
         isLoading={listQuery.isLoading}
         isError={listQuery.isError}
         onRetry={() => void listQuery.refetch()}
-        emptyTitle="No study materials yet"
-        emptyDescription="Add a reference file and pick the course it belongs to. Enrolled students see it in their Materials tab."
+        emptyTitle={search || courseFilter !== ALL_COURSES ? "No study materials found" : "No study materials yet"}
+        emptyDescription={
+          search || courseFilter !== ALL_COURSES
+            ? undefined
+            : "Add a reference file and pick the course it belongs to. Enrolled students see it in their Materials tab."
+        }
         onRowClick={(material) => setViewerMaterial(material)}
         rowAriaLabel={(material) => `Open "${material.title}"`}
         renderCard={(material) => (

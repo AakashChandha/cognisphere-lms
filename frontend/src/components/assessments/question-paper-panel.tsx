@@ -114,8 +114,7 @@ export function QuestionPaperPanel({
           open={viewerOpen}
           onOpenChange={setViewerOpen}
           file={questionPaper}
-          queryKey={[role, "assessment-file", questionPaper.id]}
-          loadStreamUrl={() => api.fileStreamUrl(questionPaper.id)}
+          url={api.fileUrl(questionPaper.id)}
         />
       ) : null}
 

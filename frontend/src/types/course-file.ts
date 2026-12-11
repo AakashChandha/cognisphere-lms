@@ -7,7 +7,7 @@ export interface CourseFile {
   mimeType: string;
   sizeBytes: number;
   downloadUrl: string;
-  /** GET this to receive a short-lived URL the browser can open directly (video/PDF). */
+  /** GET this to receive a short-lived URL a `<video>` can play directly (video only). */
   streamUrlEndpoint: string;
   /**
    * Student view only: the student has already reached the end of this file,
@@ -31,16 +31,10 @@ export interface PreviewFile {
   id: string;
   originalName: string;
   mimeType: string;
-  /** Role-scoped endpoint that mints a short-lived, same-origin stream URL. */
-  streamUrlEndpoint: string;
+  /** Authenticated URL of the raw bytes; PDF and PPTX are drawn from them. */
+  downloadUrl: string;
+  /** Video only: role-scoped endpoint that mints a short-lived, same-origin stream URL. */
+  streamUrlEndpoint?: string;
   /** Course files use GET; the newer study-material endpoint is a POST. */
   streamUrlMethod?: "GET" | "POST";
-  /**
-   * Authenticated URL that returns the raw bytes. Present for course files;
-   * when absent the pane falls back to fetching the signed stream URL (needed
-   * for PPTX, which is rendered in the browser from the bytes).
-   */
-  downloadUrl?: string | null;
-  /** Already marked as read/watched by this student. */
-  isViewed?: boolean;
 }

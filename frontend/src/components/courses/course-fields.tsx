@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ImagePlus, Loader2, Lock, Trash2, Unlock } from "lucide-react";
+import { ImagePlus, Loader2, Lock, Shuffle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatFileSize } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
@@ -41,13 +41,13 @@ export function ProgressionModeField({
 }) {
   const options: {
     value: CourseProgressionMode;
-    icon: typeof Unlock;
+    icon: typeof Lock;
     title: string;
     description: string;
   }[] = [
     {
       value: "FREE",
-      icon: Unlock,
+      icon: Shuffle,
       title: "Students can move freely between lessons",
       description: "Anyone enrolled can open any lesson, in any order, as often as they like.",
     },

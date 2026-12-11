@@ -10,7 +10,10 @@ import {
   Layers,
   Megaphone,
   ScrollText,
-  ShieldCheck,
+  UserX,
+  BookCheck,
+  BookDashed,
+  Archive,
   AlertTriangle,
   ArrowRight,
 } from "lucide-react";
@@ -114,16 +117,16 @@ export default function MasterDashboardPage() {
               <LinkedStat href="/master/users" label="All accounts" value={v(data?.totalUsers)} icon={Users} />
               <LinkedStat href="/master/tutors" label="Tutors" value={v(data?.totalTutors)} icon={GraduationCap} />
               <LinkedStat href="/master/students" label="Students" value={v(data?.totalStudents)} icon={UserCircle} />
-              <LinkedStat href="/master/users" label="Disabled accounts" value={v(data?.disabledUsers)} icon={ShieldCheck} accent={data && data.disabledUsers > 0 ? "danger" : "default"} />
+              <LinkedStat href="/master/users" label="Disabled accounts" value={v(data?.disabledUsers)} icon={UserX} accent={data && data.disabledUsers > 0 ? "danger" : "default"} />
             </div>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-sm font-semibold text-muted-foreground">Courses</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <LinkedStat href="/master/courses?status=PUBLISHED" label="Published" value={v(data?.publishedCourses)} icon={BookOpen} accent="success" />
-              <LinkedStat href="/master/courses?status=DRAFT" label="Drafts" value={v(data?.draftCourses)} icon={BookOpen} accent="warning" />
-              <LinkedStat href="/master/courses?status=ARCHIVED" label="Archived" value={v(data?.archivedCourses)} icon={BookOpen} />
+              <LinkedStat href="/master/courses?status=PUBLISHED" label="Published" value={v(data?.publishedCourses)} icon={BookCheck} accent="success" />
+              <LinkedStat href="/master/courses?status=DRAFT" label="Drafts" value={v(data?.draftCourses)} icon={BookDashed} accent="warning" />
+              <LinkedStat href="/master/courses?status=ARCHIVED" label="Archived" value={v(data?.archivedCourses)} icon={Archive} />
               <LinkedStat href="/master/courses" label="Enrolments" value={v(data?.totalEnrollments)} icon={Layers} />
             </div>
           </section>

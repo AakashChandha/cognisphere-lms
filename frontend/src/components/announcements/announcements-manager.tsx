@@ -131,7 +131,11 @@ export function AnnouncementsManager({ role }: { role: StaffRole }) {
           ))}
         </div>
       ) : data!.items.length === 0 ? (
-        <EmptyState icon={Megaphone} title="No announcements yet" description={config.emptyDescription} />
+        <EmptyState
+          icon={Megaphone}
+          title={search ? "No announcements found" : "No announcements yet"}
+          description={search ? "Try a different search term." : config.emptyDescription}
+        />
       ) : (
         <>
           <div className="space-y-3">

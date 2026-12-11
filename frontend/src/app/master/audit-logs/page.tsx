@@ -42,7 +42,7 @@ export default function MasterAuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Audit Logs" description="A record of significant actions taken across the system." />
+      <PageHeader title="Audit logs" description="A record of significant actions taken across the system." />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Filter by record type, e.g. Course" />

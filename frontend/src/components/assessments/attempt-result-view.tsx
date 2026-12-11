@@ -179,13 +179,10 @@ export function AttemptResultView({
 function SubmissionsSection({ attempt, viewer }: { attempt: AttemptDetail; viewer: AttemptViewer }) {
   const [openFile, setOpenFile] = React.useState<AttemptSubmissionFile | null>(null);
 
-  const loadStreamUrl = React.useCallback(
-    (fileId: string) =>
-      viewer === "student"
-        ? studentAssessmentsApi.submissionStreamUrl(attempt.id, fileId)
-        : assessmentsApiFor(viewer).submissionStreamUrl(attempt.id, fileId),
-    [viewer, attempt.id],
-  );
+  const submissionUrl = (fileId: string) =>
+    viewer === "student"
+      ? studentAssessmentsApi.submissionUrl(attempt.id, fileId)
+      : assessmentsApiFor(viewer).submissionUrl(attempt.id, fileId);
 
   return (
     <section className="space-y-2">
@@ -217,8 +214,7 @@ function SubmissionsSection({ attempt, viewer }: { attempt: AttemptDetail; viewe
           open
           onOpenChange={(open) => !open && setOpenFile(null)}
           file={openFile}
-          queryKey={[viewer, "attempt-file", attempt.id, openFile.id]}
-          loadStreamUrl={() => loadStreamUrl(openFile.id)}
+          url={submissionUrl(openFile.id)}
           description="Submitted answers · view only, no download"
         />
       ) : null}

@@ -1,6 +1,7 @@
 import { apiClient, unwrap, unwrapPaginated } from "./client";
 import { cleanParams } from "./query-string";
 import type { ApiEnvelope, PaginationQuery } from "@/types/api";
+import type { StaffRole } from "@/types/auth";
 import type { CourseFile, FileStreamUrl, PreviewFile } from "@/types/course-file";
 import type { FileViewedResult } from "@/types/lesson";
 
@@ -10,12 +11,18 @@ function toRelativeApiUrl(url: string): string {
   return url.startsWith("/api/") ? url.slice(4) : url;
 }
 
+/** Bearer-authenticated bytes of a stored file the role may read (the tutor route keeps its older path). */
+export function fileBytesUrl(role: StaffRole | "student", fileId: string): string {
+  return role === "tutor" ? `/tutor/files/${fileId}/stream` : `/${role}/files/${fileId}`;
+}
+
 /**
- * Ask the API for a short-lived, same-origin URL that `<video>` / `<iframe>`
- * can open directly. Those elements cannot send the Bearer header, and a
- * video must be streamed with Range requests rather than downloaded whole.
+ * Ask the API for a short-lived, same-origin URL a `<video>` can play
+ * directly. It cannot send the Bearer header, and a video must be streamed
+ * with Range requests rather than downloaded whole.
  */
 export async function getFileStreamUrl(file: PreviewFile): Promise<FileStreamUrl> {
+  if (!file.streamUrlEndpoint) throw new Error("This file cannot be played here.");
   const url = toRelativeApiUrl(file.streamUrlEndpoint);
   return unwrap(
     file.streamUrlMethod === "POST"
@@ -24,7 +31,7 @@ export async function getFileStreamUrl(file: PreviewFile): Promise<FileStreamUrl
   );
 }
 
-/** Authenticated fetch of a course file as a Blob (PPTX preview needs the bytes in memory). */
+/** Authenticated fetch of a stored file as a Blob. */
 export async function fetchFileBlob(url: string, signal?: AbortSignal): Promise<Blob> {
   const response = await apiClient.get<Blob>(toRelativeApiUrl(url), {
     responseType: "blob",
@@ -34,20 +41,10 @@ export async function fetchFileBlob(url: string, signal?: AbortSignal): Promise<
   return response.data;
 }
 
-/**
- * Bytes for a client-side renderer (PPTX). Course files expose an
- * authenticated `downloadUrl`; anything else is read through its signed
- * stream URL, which carries its own token and needs no header.
- */
+/** Bytes for a client-side renderer (PDF, PPTX). */
 export async function fetchPreviewBytes(file: PreviewFile, signal?: AbortSignal): Promise<ArrayBuffer> {
-  if (file.downloadUrl) {
-    const blob = await fetchFileBlob(file.downloadUrl, signal);
-    return blob.arrayBuffer();
-  }
-  const { url } = await getFileStreamUrl(file);
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`Failed to load the file (${response.status})`);
-  return response.arrayBuffer();
+  const blob = await fetchFileBlob(file.downloadUrl, signal);
+  return blob.arrayBuffer();
 }
 
 export const tutorFilesApi = {

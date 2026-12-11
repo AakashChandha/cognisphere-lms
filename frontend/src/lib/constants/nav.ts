@@ -31,7 +31,7 @@ export const NAV_ITEMS: Record<AppRole, NavItem[]> = {
     { label: "Materials", href: "/master/materials", icon: Library },
     { label: "Queries", href: "/master/queries", icon: MessagesSquare },
     { label: "Announcements", href: "/master/announcements", icon: Megaphone },
-    { label: "Audit Logs", href: "/master/audit-logs", icon: ScrollText },
+    { label: "Audit logs", href: "/master/audit-logs", icon: ScrollText },
     { label: "Profile", href: "/master/profile", icon: Shield },
   ],
   [AppRole.TUTOR]: [
@@ -46,7 +46,7 @@ export const NAV_ITEMS: Record<AppRole, NavItem[]> = {
   ],
   [AppRole.STUDENT]: [
     { label: "Dashboard", href: "/student/dashboard", icon: LayoutDashboard },
-    { label: "My Courses", href: "/student/courses", icon: BookOpen },
+    { label: "My courses", href: "/student/courses", icon: BookOpen },
     { label: "Materials", href: "/student/materials", icon: Library },
     { label: "Queries", href: "/student/queries", icon: MessagesSquare },
     { label: "Announcements", href: "/student/announcements", icon: Megaphone },

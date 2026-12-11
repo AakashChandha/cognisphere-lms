@@ -1,7 +1,7 @@
 import { apiClient, unwrap, unwrapPaginated } from "./client";
 import { cleanParams } from "./query-string";
-import { ApiError, type ApiEnvelope, type PaginationQuery } from "@/types/api";
-import type { FileStreamUrl } from "@/types/course-file";
+import { fileBytesUrl } from "./course-files.api";
+import type { ApiEnvelope, PaginationQuery } from "@/types/api";
 import type {
   AssessmentDetail,
   AssessmentQuestionDto,
@@ -23,27 +23,6 @@ import type { StaffRole } from "@/types/auth";
 export const DOCUMENT_ACCEPT = ".pdf,.docx";
 export const isWordFile = (name: string) => /\.docx$/i.test(name);
 export const PDF_MAX_BYTES = 50 * 1024 * 1024;
-
-/**
- * Ask for a short-lived, same-origin URL an `<iframe>` can open directly.
- * The contract specifies POST for the new assessment file endpoints while the
- * pre-existing course-file endpoint is a GET, so the other verb is retried
- * once on 404/405 rather than leaving the viewer dead.
- */
-async function requestStreamUrl(path: string, preferred: "post" | "get" = "post"): Promise<FileStreamUrl> {
-  const send = (verb: "post" | "get") =>
-    verb === "post"
-      ? unwrap(apiClient.post<ApiEnvelope<FileStreamUrl>>(path))
-      : unwrap(apiClient.get<ApiEnvelope<FileStreamUrl>>(path));
-  try {
-    return await send(preferred);
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-      return send(preferred === "post" ? "get" : "post");
-    }
-    throw error;
-  }
-}
 
 function uploadPdf<T>(path: string, file: File, onProgress?: (percent: number) => void) {
   const formData = new FormData();
@@ -155,16 +134,13 @@ function createAuthoringApi(role: StaffRole) {
         apiClient.post<ApiEnvelope<AttemptDetail>>(`${base}/attempts/${attemptId}/grade`, payload),
       );
     },
-    submissionStreamUrl(attemptId: string, fileId: string) {
-      return requestStreamUrl(`${base}/attempts/${attemptId}/files/${fileId}/stream-url`);
+    /** Bearer-authenticated bytes of a submitted document. */
+    submissionUrl(attemptId: string, fileId: string) {
+      return `${base}/attempts/${attemptId}/files/${fileId}`;
     },
-    /**
-     * The contract defines no authoring-side stream URL for a question paper,
-     * so the paper is previewed through the existing role-scoped file endpoint
-     * (`GET /{role}/files/:id/stream-url`), which serves any file the actor owns.
-     */
-    fileStreamUrl(fileId: string) {
-      return requestStreamUrl(`${base}/files/${fileId}/stream-url`, "get");
+    /** A question paper is read through the role's file route, which serves any file the actor owns. */
+    fileUrl(fileId: string) {
+      return fileBytesUrl(role, fileId);
     },
   };
 }
@@ -206,16 +182,12 @@ export const studentAssessmentsApi = {
   getAttempt(attemptId: string) {
     return unwrap(apiClient.get<ApiEnvelope<AttemptDetail>>(`/student/attempts/${attemptId}`));
   },
-  questionPaperStreamUrl(assessmentId: string) {
-    return requestStreamUrl(`/student/assessments/${assessmentId}/question-paper/stream-url`);
+  /** Bearer-authenticated bytes of the question paper. */
+  questionPaperUrl(assessmentId: string) {
+    return `/student/assessments/${assessmentId}/question-paper`;
   },
-  /**
-   * Not in the contract: the student side mirrors the tutor's
-   * `attempts/:id/files/:fileId/stream-url` so a student can re-read the PDF
-   * they submitted. If the API does not expose it the viewer shows an error
-   * rather than breaking the page.
-   */
-  submissionStreamUrl(attemptId: string, fileId: string) {
-    return requestStreamUrl(`/student/attempts/${attemptId}/files/${fileId}/stream-url`);
+  /** Bearer-authenticated bytes of a document the student submitted. */
+  submissionUrl(attemptId: string, fileId: string) {
+    return `/student/attempts/${attemptId}/files/${fileId}`;
   },
 };

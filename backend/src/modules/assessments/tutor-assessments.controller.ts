@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -17,11 +18,10 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
-  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AuditAction } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -30,7 +30,7 @@ import { AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
+import { LocalStorageService } from '../storage/local-storage.service';
 import { AssessmentsService } from './assessments.service';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
@@ -56,6 +56,7 @@ export class TutorAssessmentsController {
   constructor(
     private readonly assessments: AssessmentsService,
     private readonly auditLog: AuditLogService,
+    private readonly localStorage: LocalStorageService,
   ) {}
 
   // --- Assessments ---------------------------------------------------------
@@ -340,14 +341,15 @@ export class TutorAssessmentsController {
     return { message: 'Attempt graded successfully', data: attempt };
   }
 
-  @Post('attempts/:attemptId/files/:fileId/stream-url')
-  @ApiOperation({ summary: "Signed URL to read a student's submitted document" })
-  @ApiOkResponse({ type: FileStreamUrlDto })
-  createSubmissionStreamUrl(
+  @Get('attempts/:attemptId/files/:fileId')
+  @ApiOperation({ summary: "Fetch a student's submitted document with the Bearer token" })
+  async fetchSubmission(
     @Param('attemptId') attemptId: string,
     @Param('fileId') fileId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
   ) {
-    return this.assessments.createSubmissionStreamUrl(user.id, attemptId, fileId);
+    const file = await this.assessments.getSubmissionForActor(user.id, attemptId, fileId);
+    this.localStorage.sendPrivate(res, file);
   }
 }

@@ -1,5 +1,6 @@
 import { apiClient, unwrap, unwrapPaginated } from "./client";
 import { cleanParams } from "./query-string";
+import { fileBytesUrl } from "./course-files.api";
 import type { ApiEnvelope } from "@/types/api";
 import type { PreviewFile } from "@/types/course-file";
 import type {
@@ -11,8 +12,7 @@ import type { StaffRole } from "@/types/auth";
 
 /**
  * Turn a study material into something the shared preview pane can open. The
- * stream-url endpoint is a POST here (the older course-file one is a GET), and
- * there is no authenticated bytes URL, so PPTX is read through the signed URL.
+ * stream-url endpoint (video only) is a POST here; the older course-file one is a GET.
  */
 export function studyMaterialToPreviewFile(
   material: StudyMaterial,
@@ -22,6 +22,7 @@ export function studyMaterialToPreviewFile(
     id: material.id,
     originalName: material.originalName,
     mimeType: material.mimeType,
+    downloadUrl: fileBytesUrl(role, material.id),
     streamUrlEndpoint: `/${role}/study-materials/${material.id}/stream-url`,
     streamUrlMethod: "POST",
   };

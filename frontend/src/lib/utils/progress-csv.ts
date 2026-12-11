@@ -1,4 +1,5 @@
 import type { StudentProgressDetail } from "@/types/student-progress";
+import { saveBlob } from "./save-blob";
 
 const minutes = (seconds: number) => (seconds / 60).toFixed(1);
 // Quoted, and a leading formula character is neutralised so spreadsheets keep it as text.
@@ -23,9 +24,5 @@ export function downloadProgressCsv({ student, courses }: StudentProgressDetail)
     }
   }
   const blob = new Blob([rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `${student.firstName}-${student.lastName}-audit.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  saveBlob(blob, `${student.firstName}-${student.lastName}-audit.csv`);
 }

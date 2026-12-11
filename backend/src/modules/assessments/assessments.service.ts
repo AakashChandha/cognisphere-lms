@@ -10,6 +10,7 @@ import {
   AssessmentStatus,
   AssessmentType,
   AttemptStatus,
+  CourseFile,
   CourseStatus,
   FilePurpose,
   Prisma,
@@ -27,8 +28,6 @@ import { buildPaginatedResult } from '../../common/utils/pagination.util';
 import { CoursesService } from '../courses/courses.service';
 import { IStorageService, STORAGE_SERVICE, UploadFileArgs } from '../storage/storage.interface';
 import { LocalStorageService } from '../storage/local-storage.service';
-import { StreamTokenService } from '../storage/stream-token.service';
-import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
 import { UpsertQuestionDto } from './dto/upsert-question.dto';
@@ -131,7 +130,6 @@ export class AssessmentsService {
     private readonly coursesService: CoursesService,
     private readonly config: AppConfigService,
     private readonly localStorage: LocalStorageService,
-    private readonly streamTokens: StreamTokenService,
     @Inject(STORAGE_SERVICE) private readonly storage: IStorageService,
     private readonly progress: ProgressService,
   ) {}
@@ -563,17 +561,13 @@ export class AssessmentsService {
     return this.toAttemptDetailDto(updated, true);
   }
 
-  async createSubmissionStreamUrl(
-    actorUserId: string,
-    attemptId: string,
-    fileId: string,
-  ): Promise<FileStreamUrlDto> {
+  async getSubmissionForActor(actorUserId: string, attemptId: string, fileId: string): Promise<CourseFile> {
     const attempt = await this.getAttemptForActorOrThrow(actorUserId, attemptId);
     const submission = attempt.submissions.find((s) => s.id === fileId);
     if (!submission) {
       throw new NotFoundException('Submission not found');
     }
-    return this.signStreamUrl(actorUserId, submission.id);
+    return submission;
   }
 
   // -------------------------------------------------------------------------
@@ -820,10 +814,7 @@ export class AssessmentsService {
     return this.loadStudentAttempt(student.id, attemptId);
   }
 
-  async createQuestionPaperStreamUrl(
-    studentUserId: string,
-    assessmentId: string,
-  ): Promise<FileStreamUrlDto> {
+  async getQuestionPaperForStudent(studentUserId: string, assessmentId: string): Promise<CourseFile> {
     const student = await this.getStudentOrThrow(studentUserId);
     const assessment = await this.getVisibleToStudentOrThrow(student.id, assessmentId);
     await this.assertUnlocked(student.id, assessment);
@@ -831,7 +822,7 @@ export class AssessmentsService {
     if (!paper) {
       throw new NotFoundException('This assessment has no question paper');
     }
-    return this.signStreamUrl(studentUserId, paper.id);
+    return paper;
   }
 
   /**
@@ -839,18 +830,14 @@ export class AssessmentsService {
    * the attempt's metadata, and being unable to check what was submitted makes
    * a tutor's feedback impossible to act on.
    */
-  async createMySubmissionStreamUrl(
-    studentUserId: string,
-    attemptId: string,
-    fileId: string,
-  ): Promise<FileStreamUrlDto> {
+  async getMySubmission(studentUserId: string, attemptId: string, fileId: string): Promise<CourseFile> {
     const student = await this.getStudentOrThrow(studentUserId);
     const attempt = await this.getStudentAttemptOrThrow(student.id, attemptId);
     const submission = attempt.submissions.find((sub) => sub.id === fileId);
     if (!submission) {
       throw new NotFoundException('Submission not found');
     }
-    return this.signStreamUrl(studentUserId, submission.id);
+    return submission;
   }
 
   private async loadStudentAttempt(studentId: string, attemptId: string): Promise<AttemptDetailDto> {
@@ -1268,14 +1255,5 @@ export class AssessmentsService {
         createdAt: s.createdAt,
       })),
     };
-  }
-
-  /**
-   * Same signed-token scheme as `CourseFilesService`: a short-lived JWT the
-   * browser can hang off an <iframe>, redeemed by `GET /api/files/stream/:id`.
-   */
-  /** Delegated so the token scheme has exactly one implementation. */
-  private signStreamUrl(userId: string, fileId: string): FileStreamUrlDto {
-    return this.streamTokens.sign(userId, fileId);
   }
 }

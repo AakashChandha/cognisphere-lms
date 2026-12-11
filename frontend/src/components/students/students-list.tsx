@@ -58,7 +58,7 @@ const ROLE_CONFIG = {
   // Tutors see only students enrolled in their own courses.
   tutor: {
     list: (params: PaginationQuery) => tutorsApi.listStudents(params),
-    title: "My Students",
+    title: "My students",
     description: "Students enrolled across your courses. Click one to see how far they have got.",
     emptyTitle: "No students yet",
     emptyDescription: "Students appear here once you enrol them in one of your courses.",
@@ -92,8 +92,8 @@ export function StudentsList({ role }: { role: StaffRole }) {
         isLoading={isLoading}
         isError={isError}
         onRetry={() => void refetch()}
-        emptyTitle={config.emptyTitle}
-        emptyDescription={config.emptyDescription}
+        emptyTitle={search ? "No students found" : config.emptyTitle}
+        emptyDescription={search ? undefined : config.emptyDescription}
         onRowClick={(student) => router.push(`/${role}/students/${student.id}`)}
         rowAriaLabel={(student) => `View ${student.firstName} ${student.lastName}'s progress`}
       />

@@ -49,7 +49,8 @@ const LESSON_MATERIAL_ONLY = { purpose: FilePurpose.LESSON_MATERIAL } as const;
  * the only types worth accepting are the ones the student UI can render:
  * PDF, PowerPoint (.pptx) and MP4/WebM video.
  */
-const ALLOWED_EXTENSIONS = new Set(['pdf', 'pptx', 'mp4', 'm4v', 'webm']);
+const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'webm'];
+const ALLOWED_EXTENSIONS = new Set(['pdf', 'pptx', ...VIDEO_EXTENSIONS]);
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -58,11 +59,16 @@ const ALLOWED_MIME_TYPES = new Set([
   'video/webm',
 ]);
 
+const extensionOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
+
 export function isAllowedUploadType(originalName: string, mimeType: string): boolean {
-  const ext = originalName.includes('.') ? originalName.split('.').pop()!.toLowerCase() : '';
   // Browsers are inconsistent about MIME for .pptx/.m4v; accept when either
   // the extension or the declared type is one we can display.
-  return ALLOWED_EXTENSIONS.has(ext) || ALLOWED_MIME_TYPES.has((mimeType || '').toLowerCase());
+  return ALLOWED_EXTENSIONS.has(extensionOf(originalName)) || ALLOWED_MIME_TYPES.has((mimeType || '').toLowerCase());
+}
+
+function isVideoFile(file: { originalName: string; mimeType: string }): boolean {
+  return (file.mimeType || '').toLowerCase().startsWith('video/') || VIDEO_EXTENSIONS.includes(extensionOf(file.originalName));
 }
 
 /** Cover images are rendered in an `<img>`, so only web-safe raster formats. */
@@ -641,10 +647,18 @@ export class CourseFilesService {
     };
   }
 
-  /** Resolve the file a stream token grants access to, or reject it. */
+  /**
+   * Resolve the file a stream token grants access to, or reject it. Only video
+   * is streamed by link; documents are read with the Bearer token, so a copied
+   * link never opens one.
+   */
   async getForStreamToken(token: string, fileId: string): Promise<CourseFileWithCourse> {
     this.streamTokens.verify(token, fileId);
-    return this.getFileOrThrow(fileId);
+    const file = await this.getFileOrThrow(fileId);
+    if (!isVideoFile(file)) {
+      throw new ForbiddenException('Only video can be streamed by link');
+    }
+    return file;
   }
 
   /** Delegated so the token scheme has exactly one implementation. */

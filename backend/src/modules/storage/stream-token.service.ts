@@ -14,13 +14,10 @@ export interface SignedStreamUrl {
 }
 
 /**
- * Mints and checks the short-lived tokens that let `<iframe>`, `<video>` and
- * `<img>` elements read a stored file; they cannot send the Bearer header the
- * rest of the API requires, so the grant travels in the query string instead.
- *
- * It lives in the storage module rather than in one feature module because
- * both course files and assessments hand out these links. The token scheme and
- * the `/api/files/stream/:id` route that redeems it have to agree exactly, so
+ * Mints and checks the short-lived tokens that let a `<video>` element play a
+ * stored video; it cannot send the Bearer header the rest of the API requires,
+ * so the grant travels in the query string instead. The token scheme and the
+ * `/api/files/stream/:id` route that redeems it have to agree exactly, so
  * there is one implementation and no second copy to forget.
  */
 @Injectable()

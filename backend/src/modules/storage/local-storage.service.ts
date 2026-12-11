@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import { join, extname, resolve } from 'path';
 import { Injectable, Logger } from '@nestjs/common';
+import type { Response } from 'express';
 import { AppConfigService } from '../../config/app-config.service';
 import { IStorageService, StoredFileRef, UploadFileArgs, UploadFileInput } from './storage.interface';
 
@@ -90,5 +91,17 @@ export class LocalStorageService implements IStorageService {
 
   resolveAbsolutePath(storageKey: string): string {
     return join(this.root, storageKey);
+  }
+
+  /**
+   * Send a stored file to be shown, not kept: inline, and `no-store` so no
+   * browser or proxy cache holds a copy. Range requests are honoured, so video
+   * seeking works and only the requested bytes are read from disk.
+   */
+  sendPrivate(res: Response, file: { storageKey: string; mimeType: string; originalName: string }): void {
+    res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.originalName)}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.sendFile(this.resolveAbsolutePath(file.storageKey));
   }
 }

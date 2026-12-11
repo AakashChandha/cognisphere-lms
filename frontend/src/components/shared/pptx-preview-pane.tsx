@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, ChevronRight, Loader2, Maximize, Minimize } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useFullscreen } from "@/hooks/use-fullscreen";
+import { Loader2 } from "lucide-react";
 import { PreviewMessage } from "@/components/shared/preview-message";
+import { ProtectedViewer } from "@/components/shared/protected-viewer";
 
 type PptxPreviewer = ReturnType<(typeof import("pptx-preview"))["init"]>;
 
@@ -46,8 +45,6 @@ export function PptxPreviewPane({
   /** Fired once the deck's final slide is on screen (however it was reached). */
   onReachedLastSlide?: () => void;
 }) {
-  const { ref: fullscreenRef, isActive: isFullscreen, isSupported: canFullscreen, toggle: toggleFullscreen } =
-    useFullscreen<HTMLDivElement>();
   const frameRef = React.useRef<HTMLDivElement>(null);
   const hostRef = React.useRef<HTMLDivElement>(null);
   const previewerRef = React.useRef<PptxPreviewer | null>(null);
@@ -237,51 +234,20 @@ export function PptxPreviewPane({
     setSlideIndex(previewer.currentIndex);
   }, []);
 
-  React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
-        return;
-      }
-
-      const previewer = previewerRef.current;
-      if (!previewer || previewer.slideCount <= 1) return;
-
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        goToPrevious();
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        goToNext();
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [goToNext, goToPrevious]);
-
-  // Reaching the final slide — by Next or by the keyboard — means the student
-  // has been through the whole deck. Every route sets `slideIndex`, so watching
-  // it covers all of them (including a one-slide deck, which is complete as soon
-  // as it renders).
-  const lastSlideReached = slideCount > 0 && slideIndex >= slideCount - 1;
-  React.useEffect(() => {
-    if (lastSlideReached) onReachedLastSlide?.();
-  }, [lastSlideReached, onReachedLastSlide]);
-
   if (error) return <PreviewMessage message={error} />;
 
   return (
-    <div ref={fullscreenRef} className="flex h-full flex-col bg-background">
-      {canFullscreen ? (
-        <div className="flex items-center border-b border-border bg-background px-3 py-2">
-          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={toggleFullscreen}>
-            {isFullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
-            {isFullscreen ? "Exit full screen" : "Full screen"}
-          </Button>
-        </div>
-      ) : null}
-
+    <ProtectedViewer
+      pager={{
+        index: slideIndex,
+        count: slideCount,
+        unit: "Slide",
+        busy: isRendering,
+        onPrevious: goToPrevious,
+        onNext: goToNext,
+        onReachedEnd: onReachedLastSlide,
+      }}
+    >
       {/* The frame only supplies width (and height when an ancestor fixes it);
           the host gets an explicit pixel height from the effect, so the pane
           renders even inside a content-sized wrapper. */}
@@ -299,36 +265,6 @@ export function PptxPreviewPane({
           style={{ height: PPTX_MIN_HEIGHT }}
         />
       </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-border bg-background px-3 py-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={goToPrevious}
-          disabled={isRendering || slideCount <= 1}
-          aria-label="Previous slide"
-        >
-          <ChevronLeft className="size-4" />
-          Previous
-        </Button>
-
-        <p className="text-sm tabular-nums text-muted-foreground">
-          {slideCount > 0 ? `Slide ${slideIndex + 1} of ${slideCount}` : "Preparing slides…"}
-        </p>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={goToNext}
-          disabled={isRendering || slideCount <= 1}
-          aria-label="Next slide"
-        >
-          Next
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
-    </div>
+    </ProtectedViewer>
   );
 }

@@ -294,7 +294,7 @@ function SortableLessonRow({
         <button
           ref={setActivatorNodeRef}
           type="button"
-          className="flex h-full cursor-grab touch-none items-center self-stretch px-2 text-muted-foreground hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+          className="flex cursor-grab touch-none items-center self-stretch px-2 text-muted-foreground hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
           aria-label={`Drag to reorder "${lesson.title}"`}
           disabled={disabled}
           {...attributes}

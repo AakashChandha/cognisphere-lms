@@ -135,7 +135,7 @@ export class TutorStudyMaterialsController {
 
   @Post('study-materials/:id/stream-url')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get a short-lived URL to preview a study material' })
+  @ApiOperation({ summary: 'Get a short-lived URL to play a study-material video' })
   @ApiOkResponse({ type: FileStreamUrlDto })
   getStreamUrl(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.filesService.createStudyMaterialStreamUrlForStaff(user.id, id);

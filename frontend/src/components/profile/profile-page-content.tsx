@@ -28,7 +28,7 @@ export function ProfilePageContent({
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My Profile" description="Manage your personal information and security settings." />
+      <PageHeader title="My profile" description="Manage your personal information and security settings." />
 
       {isError ? (
         <ErrorState onRetry={() => void refetch()} />

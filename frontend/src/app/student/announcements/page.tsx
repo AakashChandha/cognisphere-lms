@@ -34,7 +34,11 @@ export default function StudentAnnouncementsPage() {
           ))}
         </div>
       ) : data!.items.length === 0 ? (
-        <EmptyState icon={Megaphone} title="No announcements yet" />
+        <EmptyState
+          icon={Megaphone}
+          title={search ? "No announcements found" : "No announcements yet"}
+          description={search ? "Try a different search term." : undefined}
+        />
       ) : (
         <>
           <div className="space-y-3">

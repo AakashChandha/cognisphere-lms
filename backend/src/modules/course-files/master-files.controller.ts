@@ -31,18 +31,16 @@ export class MasterFilesController {
   }
 
   @Get('files/:id/stream-url')
-  @ApiOperation({ summary: 'Get a short-lived URL to preview any file (Master only)' })
+  @ApiOperation({ summary: 'Get a short-lived URL to play any video (Master only)' })
   @ApiOkResponse({ type: FileStreamUrlDto })
   getStreamUrl(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.filesService.createStreamUrlForMaster(user.id, id);
   }
 
   @Get('files/:id')
-  @ApiOperation({ summary: 'Fetch any file with the Bearer token (PPTX preview) (Master only)' })
+  @ApiOperation({ summary: 'Fetch any file with the Bearer token (PDF/PPTX preview) (Master only)' })
   async fetch(@Param('id') id: string, @Res() res: Response) {
     const file = await this.filesService.getForMaster(id);
-    res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.originalName)}"`);
-    return res.sendFile(this.localStorage.resolveAbsolutePath(file.storageKey));
+    this.localStorage.sendPrivate(res, file);
   }
 }

@@ -127,12 +127,12 @@ export default function TutorCoursesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Courses"
+        title="My courses"
         description="Create, publish and manage your courses."
         actions={
           <Button nativeButton={false} render={<Link href="/tutor/courses/new" />}>
             <Plus className="size-4" />
-            New Course
+            New course
           </Button>
         }
       />
@@ -149,8 +149,8 @@ export default function TutorCoursesPage() {
         isLoading={isLoading}
         isError={isError}
         onRetry={() => void refetch()}
-        emptyTitle="No courses yet"
-        emptyDescription="Create your first course to get started."
+        emptyTitle={search || statusFilter !== "ALL" ? "No courses found" : "No courses yet"}
+        emptyDescription={search || statusFilter !== "ALL" ? undefined : "Create your first course to get started."}
         onRowClick={(course) => router.push(`/tutor/courses/${course.id}`)}
         rowAriaLabel={(course) => `Open "${course.title}"`}
         renderCard={(course) => (

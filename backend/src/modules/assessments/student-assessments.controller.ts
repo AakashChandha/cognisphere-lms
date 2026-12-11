@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -19,7 +20,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AuditAction } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -27,7 +28,7 @@ import { AppRole } from '../../common/constants/roles.constant';
 import { AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
+import { LocalStorageService } from '../storage/local-storage.service';
 import { AssessmentsService } from './assessments.service';
 import { StartAttemptDto } from './dto/start-attempt.dto';
 import { SubmitAttemptDto } from './dto/submit-attempt.dto';
@@ -49,6 +50,7 @@ export class StudentAssessmentsController {
   constructor(
     private readonly assessments: AssessmentsService,
     private readonly auditLog: AuditLogService,
+    private readonly localStorage: LocalStorageService,
   ) {}
 
   @Get('courses/:courseId/assessments')
@@ -138,21 +140,22 @@ export class StudentAssessmentsController {
     return this.assessments.findMyAttempt(user.id, attemptId);
   }
 
-  @Post('assessments/:id/question-paper/stream-url')
-  @ApiOperation({ summary: 'Signed URL to read the question paper in the browser' })
-  @ApiOkResponse({ type: FileStreamUrlDto })
-  createQuestionPaperStreamUrl(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.assessments.createQuestionPaperStreamUrl(user.id, id);
+  @Get('assessments/:id/question-paper')
+  @ApiOperation({ summary: 'Fetch the question paper with the Bearer token' })
+  async fetchQuestionPaper(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
+    const file = await this.assessments.getQuestionPaperForStudent(user.id, id);
+    this.localStorage.sendPrivate(res, file);
   }
 
-  @Post('attempts/:attemptId/files/:fileId/stream-url')
-  @ApiOperation({ summary: 'Signed URL to re-read a document I submitted' })
-  @ApiOkResponse({ type: FileStreamUrlDto })
-  createMySubmissionStreamUrl(
+  @Get('attempts/:attemptId/files/:fileId')
+  @ApiOperation({ summary: 'Fetch a document I submitted with the Bearer token' })
+  async fetchMySubmission(
     @Param('attemptId') attemptId: string,
     @Param('fileId') fileId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
   ) {
-    return this.assessments.createMySubmissionStreamUrl(user.id, attemptId, fileId);
+    const file = await this.assessments.getMySubmission(user.id, attemptId, fileId);
+    this.localStorage.sendPrivate(res, file);
   }
 }

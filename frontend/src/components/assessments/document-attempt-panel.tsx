@@ -116,8 +116,7 @@ export function DocumentAttemptPanel({ assessment, attempt, onSubmitted }: Docum
           open={paperOpen}
           onOpenChange={setPaperOpen}
           file={assessment.questionPaper}
-          queryKey={["student", "question-paper", assessment.id]}
-          loadStreamUrl={() => studentAssessmentsApi.questionPaperStreamUrl(assessment.id)}
+          url={studentAssessmentsApi.questionPaperUrl(assessment.id)}
           description="Question paper · view only, no download"
         />
       ) : null}

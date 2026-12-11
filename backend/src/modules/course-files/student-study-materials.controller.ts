@@ -12,8 +12,8 @@ import { FileStreamUrlDto } from '../storage/dto/file-stream-url.dto';
 
 /**
  * The student Materials tab. Lists only the study materials of courses the
- * student is enrolled in; viewing still goes through a signed stream URL,
- * so nothing is downloadable.
+ * student is enrolled in. Documents are read through `GET /student/files/:id`
+ * with the Bearer token; only video uses a signed stream URL.
  */
 @ApiTags('Students')
 @ApiBearerAuth('access-token')
@@ -31,7 +31,7 @@ export class StudentStudyMaterialsController {
 
   @Post('study-materials/:id/stream-url')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get a short-lived URL to read a study material in the browser' })
+  @ApiOperation({ summary: 'Get a short-lived URL to play a study-material video' })
   @ApiOkResponse({ type: FileStreamUrlDto })
   getStreamUrl(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.filesService.createStudyMaterialStreamUrlForStudent(user.id, id);

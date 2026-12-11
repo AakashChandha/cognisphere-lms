@@ -415,7 +415,6 @@
     transparent
   );
   backdrop-filter: blur(var(--material-blur, 24px)) saturate(170%);
-  -webkit-backdrop-filter: blur(var(--material-blur, 24px)) saturate(170%);
   @supports not (backdrop-filter: blur(1px)) {
     background-color: var(--background);
   }
@@ -430,7 +429,6 @@
     transparent
   );
   backdrop-filter: blur(var(--material-blur, 28px)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--material-blur, 28px)) saturate(180%);
   @supports not (backdrop-filter: blur(1px)) {
     background-color: var(--popover);
   }
@@ -445,7 +443,6 @@
     transparent
   );
   backdrop-filter: blur(var(--material-blur, 40px)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--material-blur, 40px)) saturate(180%);
   @supports not (backdrop-filter: blur(1px)) {
     background-color: var(--popover);
   }
@@ -455,7 +452,6 @@
 @utility material-scrim {
   background-color: oklch(0.18 0.03 290 / 0.28);
   backdrop-filter: blur(var(--material-blur, 3px));
-  -webkit-backdrop-filter: blur(var(--material-blur, 3px));
 }
 
 /* A soft edge where content scrolls under floating chrome, instead of a

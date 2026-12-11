@@ -109,17 +109,17 @@ export class TutorFilesController {
   }
 
   @Get('files/:id/stream-url')
-  @ApiOperation({ summary: 'Get a short-lived URL to play/preview a file owned by the tutor' })
+  @ApiOperation({ summary: 'Get a short-lived URL to play a video owned by the tutor' })
   @ApiOkResponse({ type: FileStreamUrlDto })
   getStreamUrl(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.filesService.createStreamUrlForTutor(user.id, id);
   }
 
   @Get('files/:id/stream')
-  @ApiOperation({ summary: 'Download a file owned by the tutor (attachment)' })
+  @ApiOperation({ summary: 'Fetch a file owned by the tutor with the Bearer token (PDF/PPTX preview)' })
   async stream(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
     const file = await this.filesService.getForTutorDownload(user.id, id);
-    res.download(this.localStorage.resolveAbsolutePath(file.storageKey), file.originalName);
+    this.localStorage.sendPrivate(res, file);
   }
 
   @Patch('files/:id')
