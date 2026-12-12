@@ -1,12 +1,13 @@
-# Builds the production images on every push to main and pushes them to
-# GitHub Container Registry, so the 2 GB server only pulls and never builds.
-# The server deploys with scripts/deploy.sh once this run is green.
-name: Build images
+# Production deploy, started by hand only: Actions tab > Deploy > Run workflow.
+# Merging to main changes nothing on the server until someone runs this.
+#   1. build: GitHub builds the images from main and pushes them to GitHub
+#      Container Registry (the 2 GB server never builds).
+#   2. deploy: GitHub logs in to the server over SSH with a key that can only
+#      run scripts/deploy.sh (see OPERATIONS.md), which saves a database copy,
+#      pulls the new images and restarts the app.
+name: Deploy
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:
@@ -14,11 +15,13 @@ permissions:
   packages: write
 
 concurrency:
-  group: build-images
+  group: deploy
   cancel-in-progress: false
 
 jobs:
   build:
+    # The server always deploys main, so a run started on another branch does nothing.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -50,3 +53,17 @@ jobs:
             ghcr.io/aakashchandha/cognisphere-lms-${{ matrix.service }}:latest
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run scripts/deploy.sh on the server
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "$SSH_KEY" > key
+          printf '%s\n' "$KNOWN_HOSTS" > known_hosts
+          ssh -i key -o UserKnownHostsFile=known_hosts -o ServerAliveInterval=15 "ubuntu@$HOST" deploy

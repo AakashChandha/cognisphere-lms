@@ -186,7 +186,7 @@ Then type `exit` to leave the server.
 Useful to know, because the log tells you which stage you are in if it ever stalls:
 
 1. **Pulling latest code** — the server fetches the new version from GitHub. If someone edited files directly on the server, this step refuses to continue (by design: the server must match the repository).
-2. **Pulling images** — downloads the new rule-keeper and website, already built by GitHub (the "Build images" run on GitHub must be green first).
+2. **Pulling images** — downloads the new rule-keeper and website, already built by GitHub. (Before that, the script saves a copy of the database.)
 3. **Starting stack** — the migrate helper updates the database shape first, then the backend starts, then the frontend, then they swap in behind the doorman. **This is the only moment users notice anything**: a few seconds where a page may need a refresh.
 4. **Cleaning up** — deletes old unused images so the disk does not slowly fill.
 5. **Waiting for health** — polls `/api/health` until the site answers, for up to 2.5 minutes. If it never answers, the script stops and tells you where to look.

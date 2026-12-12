@@ -17,7 +17,7 @@ cd /home/ubuntu/cognisphere-lms        # every command assumes this directory
 
 | Task | How | How often |
 |------|-----|-----------|
-| Deploy new code | Wait for the GitHub "Build images" run to go green, dump the database (section 3), then `sudo scripts/deploy.sh` | Whenever you merge to `main` |
+| Deploy new code | GitHub > Actions > Deploy > Run workflow (or `sudo scripts/deploy.sh` on the server, if the images for `main` are already built) | When `main` should go live; merging alone deploys nothing |
 | Roll back a bad release | `git checkout <sha>` then `sudo IMAGE_TAG=<full sha> scripts/deploy.sh --no-pull` | Rare |
 | Restore the database | `sudo scripts/restore-db.sh <dump>` | Rare; rehearsed once |
 | Restore uploaded files | `aws s3 sync` from the bucket into the volume | Rare |
@@ -40,7 +40,9 @@ cd /home/ubuntu/cognisphere-lms
 sudo scripts/deploy.sh
 ```
 
-What it does: `git pull`, pulls the images GitHub Actions built for `main` (`.github/workflows/build-images.yml`; nothing is built on the server), runs database migrations, restarts containers, prunes old images, and waits until `/api/health` answers. Expect 1 to 2 minutes, of which the site is unavailable for a few seconds while containers swap. Deploy only after the "Build images" run for your commit is green, or you get the previous build.
+What it does: `git pull`, saves the database to `/var/backups/lms/db-<time>-pre-deploy.dump`, pulls the images GitHub Actions built for `main` (nothing is built on the server), runs database migrations, restarts containers, prunes old images, and waits until `/api/health` answers. Expect 1 to 2 minutes, of which the site is unavailable for a few seconds while containers swap.
+
+The usual way to run it is the **Deploy** workflow (`.github/workflows/deploy.yml`, GitHub > Actions > Deploy > Run workflow): GitHub builds the images from `main`, then logs in as `ubuntu` with a key stored in the repository secrets (`DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`). On the server that key's line in `~/.ssh/authorized_keys` starts with `restrict,command="… sudo scripts/deploy.sh"`, so it can run the deploy and nothing else. To revoke it, delete that line.
 
 If it fails, the script prints `docker compose ps`. Look at:
 

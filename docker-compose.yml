@@ -1,5 +1,5 @@
 # Production stack. One Lightsail instance runs exactly this file.
-# App images are built by GitHub Actions (.github/workflows/build-images.yml)
+# App images are built by GitHub Actions (.github/workflows/deploy.yml)
 # and pulled by scripts/deploy.sh; `build:` stays for local builds.
 # See PROD_DEPLOYMENT.md (first-time setup) and OPERATIONS.md (day to day).
 

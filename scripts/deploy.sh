@@ -3,8 +3,9 @@
 #   sudo scripts/deploy.sh                       # pull latest code + images, restart
 #   sudo IMAGE_TAG=<sha> scripts/deploy.sh --no-pull  # roll back to an older build
 #
-# Images are built by GitHub Actions on every push to main, never on this
-# server. Wait for the "Build images" run to go green before deploying.
+# Normally started by the "Deploy" GitHub Action (Actions tab > Deploy > Run
+# workflow), which builds the images first. Images are never built here.
+# A copy of the database is saved before anything changes.
 
 . "$(dirname "$0")/lib.sh"
 
@@ -12,6 +13,12 @@ if [ "${1:-}" != "--no-pull" ]; then
   log "Pulling latest code"
   git pull --ff-only
 fi
+
+dump="/var/backups/lms/db-$(date +%Y%m%d-%H%M)-pre-deploy.dump"
+log "Saving the database to ${dump}"
+mkdir -p /var/backups/lms
+docker compose exec -T postgres pg_dump -Fc -U "$(envval POSTGRES_USER)" "$(envval POSTGRES_DB)" > "$dump"
+[ -s "$dump" ] || die "Database copy is empty; nothing was changed"
 
 log "Pulling images (tag ${IMAGE_TAG:-latest})"
 docker compose pull migrate backend frontend
