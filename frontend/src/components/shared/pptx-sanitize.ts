@@ -69,18 +69,27 @@ export async function sanitizePptx(buffer: ArrayBuffer): Promise<ArrayBuffer> {
   return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
-const SLIDE = /^ppt\/slides\/slide\d+\.xml$/;
+export const SLIDE = /^ppt\/slides\/slide\d+\.xml$/;
 const CENTRED_TITLE = /(<p:ph\b[^>]*?\btype\s*=\s*)(["'])ctrTitle\2/g;
 const RELATIONSHIP = /<Relationship\b[^>]*>/g;
 const TARGET = /\bTarget\s*=\s*(["'])(.*?)\1/;
 
+/** Returns the part a slide relationship points at (the first one `pick` accepts), if the package has it. */
+export async function slideRelPart(
+  zip: JSZip,
+  slide: string,
+  pick: (relationship: string) => boolean,
+): Promise<JSZip.JSZipObject | undefined> {
+  const rels = await zip.file(slide.replace("slides/", "slides/_rels/") + ".rels")?.async("string");
+  const rel = rels?.match(RELATIONSHIP)?.find(pick);
+  const target = rel && TARGET.exec(rel)?.[2];
+  if (!target) return undefined;
+  return zip.file(decodeURIComponent(new URL(target, `file:///${slide}`).pathname.slice(1))) ?? undefined;
+}
+
 /** Returns the XML of the layout a slide is built on, if the package has it. */
 async function readLayoutOf(zip: JSZip, slide: string): Promise<string | undefined> {
-  const rels = await zip.file(slide.replace("slides/", "slides/_rels/") + ".rels")?.async("string");
-  const layoutRel = rels?.match(RELATIONSHIP)?.find((rel) => /\/slideLayout["']/.test(rel));
-  const target = layoutRel && TARGET.exec(layoutRel)?.[2];
-  if (!target) return undefined;
-  return zip.file(decodeURIComponent(new URL(target, `file:///${slide}`).pathname.slice(1)))?.async("string");
+  return (await slideRelPart(zip, slide, (rel) => /\/slideLayout["']/.test(rel)))?.async("string");
 }
 
 /**

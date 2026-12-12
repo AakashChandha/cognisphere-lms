@@ -16,6 +16,8 @@ interface Pager {
   onNext: () => void;
   /** Fired once the last item is on screen, however it was reached. */
   onReachedEnd?: () => void;
+  /** Extra controls shown beside the position, e.g. slide narration. */
+  controls?: React.ReactNode;
 }
 
 /**
@@ -89,11 +91,14 @@ export function ProtectedViewer({ pager, children }: { pager?: Pager; children: 
             Previous
           </Button>
 
-          <p className="text-sm tabular-nums text-muted-foreground">
-            {pager.count > 0
-              ? `${pager.unit} ${pager.index + 1} of ${pager.count}`
-              : `Preparing ${pager.unit.toLowerCase()}s…`}
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {pager.count > 0
+                ? `${pager.unit} ${pager.index + 1} of ${pager.count}`
+                : `Preparing ${pager.unit.toLowerCase()}s…`}
+            </p>
+            {pager.controls}
+          </div>
 
           <Button
             type="button"

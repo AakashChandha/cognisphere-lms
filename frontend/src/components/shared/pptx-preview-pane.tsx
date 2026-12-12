@@ -4,6 +4,7 @@ import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { PreviewMessage } from "@/components/shared/preview-message";
 import { ProtectedViewer } from "@/components/shared/protected-viewer";
+import { SlideNarration } from "@/components/shared/slide-narration";
 
 type PptxPreviewer = ReturnType<(typeof import("pptx-preview"))["init"]>;
 
@@ -52,7 +53,8 @@ export function PptxPreviewPane({
   const [error, setError] = React.useState<string | null>(null);
   const [isRendering, setIsRendering] = React.useState(true);
   const [slideIndex, setSlideIndex] = React.useState(0);
-  const [slideCount, setSlideCount] = React.useState(0);
+  // Part names in the order the library shows the slides, e.g. "ppt/slides/slide1.xml".
+  const [slideParts, setSlideParts] = React.useState<string[]>([]);
   React.useEffect(() => {
     const frameElement = frameRef.current;
     const hostElement = hostRef.current;
@@ -150,7 +152,7 @@ export function PptxPreviewPane({
 
         previewerRef.current = previewer;
         slideIndexRef.current = previewer.currentIndex;
-        setSlideCount(count);
+        setSlideParts(previewer.pptx.slides.map((slide) => slide.name));
         setSlideIndex(previewer.currentIndex);
       } catch (err) {
         if (!disposed && token === renderToken) {
@@ -240,12 +242,13 @@ export function PptxPreviewPane({
     <ProtectedViewer
       pager={{
         index: slideIndex,
-        count: slideCount,
+        count: slideParts.length,
         unit: "Slide",
         busy: isRendering,
         onPrevious: goToPrevious,
         onNext: goToNext,
         onReachedEnd: onReachedLastSlide,
+        controls: <SlideNarration buffer={buffer} slide={slideParts[slideIndex]} />,
       }}
     >
       {/* The frame only supplies width (and height when an ancestor fixes it);
@@ -258,10 +261,12 @@ export function PptxPreviewPane({
           </div>
         ) : null}
         {/* pptx-preview sets a unitless background-size ("960 540") that browsers
-            drop, so picture backgrounds show at full size, cropped to a corner. */}
+            drop, so picture backgrounds show at full size, cropped to a corner.
+            Its own on-slide audio player is hidden: SlideNarration plays the
+            sound, and the browser player would offer a download. */}
         <div
           ref={hostRef}
-          className="w-full [&>div]:mx-auto [&_.slide-background]:[background-size:100%_100%]"
+          className="w-full [&>div]:mx-auto [&_.slide-background]:[background-size:100%_100%] [&_audio]:hidden"
           style={{ height: PPTX_MIN_HEIGHT }}
         />
       </div>
