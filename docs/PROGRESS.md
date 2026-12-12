@@ -3,8 +3,11 @@
 Read this at the start of every session. Update it at the end of every session (`/wrap-up`).
 Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session log** is append-only and dated.
 
-## Current state (as of 12 Dec 2026)
+## Current state (as of 13 Dec 2026)
 
+- **Production runs `ffc179c`** (deployed 13 Dec 00:30 IST): images are now built by GitHub Actions and pulled by the server; slide audio added. DB copy first: `~/pre-deploy-20261213-0029.sql.gz`. Health and login checked live.
+- **Deploys no longer build on the server.** `.github/workflows/build-images.yml` builds backend, migrate and frontend for linux/amd64 on every push to `main` (doc-only pushes skipped) and pushes `ghcr.io/aakashchandha/cognisphere-lms-<service>:<sha>` and `:latest`. The repo is public, so the packages are public and the server pulls without a login. `scripts/deploy.sh` pulls (78 s on 13 Dec, was 6–10 min); rollback is `sudo IMAGE_TAG=<full sha> scripts/deploy.sh --no-pull`. Backend image 1.38 GB → 726 MB. Server build cache removed; disk 12 GB used.
+- **Slide audio:** narration recorded per slide in PowerPoint (any slide sound linked by `a:audioFile`) plays when the slide comes on screen and stops on slide change; Play/Pause and mute in the viewer bar (`slide-narration.tsx`). m4a/mp3/wav play in Chrome and Safari; WMA nowhere. No slide timings or auto-advance. The library's own audio player is hidden (its menu offers a download). Tested in headless Chrome on dev with a generated deck; not yet with a deck saved by real PowerPoint or on production.
 - **Production runs commit `4ebd851`** (deployed 12 Dec, 01:06 IST) at https://learn.cognispheremc.com: narration removed, PPTX rendering fixes, certificate QR verification, the architecture clean-up and the ops fixes. Health, `/verify`, login and memory limits checked live after deploy. DB copy taken first: `~/pre-deploy-20261212-0106.sql.gz`. No migration in this release.
 - **The server is a 2 GB RAM / 2 vCPU / 60 GB Lightsail instance**, not the 4 GB the docs and Decisions describe. It works because of the 6 GB swap file (needed for `next build`). SSH: `ssh -i ~/.ssh/lightsail-lms.pem ubuntu@43.204.58.194`, app in `~/cognisphere-lms`. Disk cleaned 12 Dec: 13 GB used of 58.
 - **Backups work again (fixed 12 Dec).** AWS had invalidated the bucket access key, so every upload failed from 3 Dec. A new bucket key is in root's `~/.aws/credentials`; the old key is deleted; a full `scripts/backup.sh` run ended "Backup OK" and the missed dumps were uploaded. Bucket `cgs-lms-backups` is on the 5 GB ($1/month) plan.
@@ -26,7 +29,7 @@ Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session
 | TLS / proxy | Caddy with automatic Let's Encrypt | Zero cert ops |
 | Database | Postgres in a container, nightly `pg_dump` to a Lightsail bucket, daily snapshots | Managed DB doubles cost for no benefit at this scale |
 | Files and video | Stored on the instance disk, streamed by NestJS with signed 1 h URLs and HTTP Range | Instance has 2 TB/mo transfer; bucket egress would blow the budget |
-| Deploy | SSH in and run `scripts/deploy.sh` | Simplest for one developer; GitHub Actions push-to-deploy is an optional later step |
+| Deploy | GitHub Actions builds images to GHCR on push to `main`; SSH in and run `scripts/deploy.sh`, which pulls them | The 2 GB server cannot build reliably; agreed 12 Dec, built 13 Dec 2026 |
 | Monitoring | UptimeRobot health + backup heartbeat, Lightsail status-check alarm | Free |
 | Budget | ≈ ₹3,300/month incl. GST, cap ₹5,000 | User constraint |
 | If more storage is ever needed | Lightsail block-storage disk first; Cloudflare R2 (zero egress) if object storage is unavoidable | Keeps video egress off metered buckets |
@@ -43,7 +46,7 @@ Keep **Current state**, **Decisions** and **Next steps** accurate; the **Session
 | File storage model | One `CourseFile` table discriminated by `purpose`, not five tables. Keeps a single upload/stream/delete pipeline; the cost is that every listing query must filter on purpose | Orchestrator, 17 Oct 2026 |
 | Motion | CSS `linear()` spring curves, no motion library. A library only earns its place for velocity handoff from a real drag gesture, and this app has none | Design agent, 17 Oct 2026 |
 | Course material model | Keep it simple: a file is uploaded to a course and optionally attached to one lesson (current model). Tutor and admin can attach/detach. Only browser-viewable types are accepted (PDF, PPTX, MP4) because students cannot download | User, 17 Oct 2026 |
-| Slide narration | Removed entirely (Web Speech narration of PPTX) | User, 11 Dec 2026: not impressive enough to keep |
+| Slide narration | Web Speech (text-to-speech) narration removed. Audio the tutor records in PowerPoint plays instead | User, 11 and 13 Dec 2026 |
 | Certificate verification | Each certificate carries a QR code to public `/verify/:id`, served by its own `certificate-verification` module, showing only what is printed on the certificate | User, 11 Dec 2026: lightweight, separate module |
 | Course material protection | No copyable links for PDF/PPTX (fetched with the login, drawn by our own viewers; pdf.js for PDF); video links refuse being opened in a tab; print and right-click blocked (a name/email watermark was built and then removed on 12 Dec: user found it overkill). Deterrent, not DRM: screenshots, recording and DevTools cannot be blocked by a website | User, 12 Dec 2026: course material is copyrighted and was copyable from the network tab |
 | Uptime monitoring | UptimeRobot free plan, one HTTP monitor on `/api/health` every 30 minutes, email alerts | User, 12 Dec 2026: 5-minute checks not needed |
@@ -53,7 +56,7 @@ Full write-up: `readme.md` (Architecture Decisions) and the plan page https://cl
 ## Next steps
 
 1. Production now runs the arrow-key fix and the watermark removal (deployed 12 Dec night). Check as a student on production: student lesson page (PDF, PPTX, video, completion at last page), student Materials, tutor/master file "View" and study materials, question papers (staff and student, incl. the Word download), attempt submissions, fullscreen and watermark in each viewer, Ctrl+P on a viewer page, and that a certificate still prints. Check that a stream link pasted in a tab is refused on production.
-2. **Deploy safely:** DB copy first, then run `sudo scripts/deploy.sh` detached on the server (e.g. `nohup … &` and tail the log). On 12 Dec a dropped SSH session killed the script right after `up`, skipping the cache prune and the health wait. The next deploy is slower because the build cache was cleared.
+2. **Deploy safely:** DB copy first, then run `sudo scripts/deploy.sh` detached on the server (e.g. `nohup … &` and tail the log). Wait for the GitHub "Build images" run to be green first. Shrink the 6 GB swap file to ~2 GB now that nothing builds on the server. Test slide audio on production with a deck recorded in real PowerPoint.
 3. **Decide the backup-failure alert:** Healthchecks.io free (just put its ping URL in `HEARTBEAT_URL`, no code change) or UptimeRobot Solo (~$7–8/month).
 4. Correct the docs (`readme.md`, `PROD_DEPLOYMENT.md`, `OPERATIONS.md`, `DEPLOYMENT.md`, `scripts/deploy.sh` comment, the Hosting decision) to the real 2 GB / 60 GB instance, unless it is upgraded.
 5. Production to-dos for the owner: the Managing Director signs and ticks the box in Profile; click slide Full screen once by hand.
@@ -61,21 +64,6 @@ Full write-up: `readme.md` (Architecture Decisions) and the plan page https://cl
 7. UX backlog from the October report: audit-log target labels (A-007), person detail page (A-006), tutor students with course names (T-013), announcement audience radio group (T-014), multi-file upload (T-011), PPTX fidelity (S-008), rich-text editor (T-004), 2FA/httpOnly tokens (X-007, A-011), role switcher (A-009).
 8. If students will share one school internet connection, raise the per-IP rate limit (120 req/min) or skip it for the study heartbeat.
 9. Fix backend ESLint (flat config).
-
-## Planned next job: build images on GitHub, not on the server (agreed 12 Dec)
-
-Why: every deploy builds on the 2 GB server (6–10 min, needs the 6 GB swap, refills the build cache), and an SSH drop mid-build has already interrupted one deploy. Building elsewhere makes deploys ~1–2 min. Option rejected: build on the Mac and `docker save | ssh docker load`, because the Mac is ARM and the server x86_64 (slow cross-build) and ~1 GB per upload over home internet.
-
-Steps, in order:
-1. **Slim the images first** (helps any deploy method). Check `backend/Dockerfile.prod`: the backend image is 1.4 GB and the migrate image 1.2 GB, so dev dependencies and build tools are probably shipped. Use a multi-stage build that copies only `dist/`, production `node_modules` (`npm ci --omit=dev`) and the generated Prisma client into a `node:22-alpine` runtime. Check whether `migrate` can be a small target of the same Dockerfile (it only needs the Prisma CLI and `prisma/`). Target ≈300–400 MB. Verify locally: `docker compose -f docker-compose.yml --env-file .env.example build`, then run the prod stack locally and hit `/api/health`.
-2. **GitHub Actions workflow** `.github/workflows/build-images.yml`: on push to `main`, build `backend`, `migrate` and `frontend` for `linux/amd64` with `docker/build-push-action` and push to GitHub Container Registry as `ghcr.io/aakashchandha/cognisphere-lms-<service>:<git-sha>` and `:latest`. Use the built-in `GITHUB_TOKEN` (`packages: write`) and the GitHub Actions cache (`cache-from/to: type=gha`). Keep the images private.
-3. **Compose:** add `image: ghcr.io/aakashchandha/cognisphere-lms-<service>:${IMAGE_TAG:-latest}` next to the existing `build:` for backend, migrate and frontend, so local builds still work and the server can pull instead.
-4. **Server, one time:** create a GitHub fine-grained token with read-only access to packages (the owner does this), then on the server run `echo <token> | sudo docker login ghcr.io -u aakashchandha --password-stdin`. Never commit or print the token.
-5. **`scripts/deploy.sh`:** replace the two `docker compose build` steps with `docker compose pull migrate backend frontend` (optionally `IMAGE_TAG=<sha>` for a pinned rollback), keep `up -d`, image prune and the health wait; drop the builder prune. Update the header comment, `DEPLOYMENT.md` and `OPERATIONS.md` ("wait for the GitHub build to go green, then deploy"). Rollback becomes: deploy with `IMAGE_TAG=<previous sha>`.
-6. **Test:** push a no-op change, wait for the Action to go green, run the deploy, check `/api/health`, login and a PDF. Then reconsider the 6 GB swap file: with no builds on the server it can shrink (keep ~2 GB as a safety net).
-7. Record the decision in the Decisions table (Deploy row: "GitHub Actions builds images to GHCR; server pulls").
-
-Cost: GitHub Free for a private repo includes 2,000 Actions minutes/month (plenty) but only 500 MB of package storage. Slimmed images (step 1) plus a cleanup step that keeps only the last 2–3 versions of each image (e.g. `actions/delete-package-versions`) should fit; check GitHub billing after the first week. If it does not fit, the fallback is Docker Hub's free private repo or paying a few dollars for storage.
 
 ## Open questions
 
@@ -85,6 +73,11 @@ Cost: GitHub Free for a private repo includes 2,000 Actions minutes/month (plent
 - Still unanswered from the UX report section 7: modules/units grouping (Q3), tutors seeing each other's courses (Q7), mixed Tutor+Student roles (Q9), tutor "Everyone" announcement scope (Q10), archive visibility (Q11), branding (Q12), "Admin" vs "Master" wording (Q13), 2FA before launch (Q14).
 
 ## Session log
+
+### 2026-12-13
+- Built the planned GitHub image pipeline (slimmer backend image, workflow, compose `image:`, pull-based `deploy.sh`, docs) and deployed through it. Note: the first deploy after changing `deploy.sh` ran the old copy (sh had loaded it before `git pull`), so it built on the server once.
+- Added PowerPoint recorded-audio playback in the PPTX viewer (built by a subagent, reviewed, type/lint/tests pass).
+- On the server, `.git` files are root-owned because deploys run `git pull` under sudo: plain `git pull` as ubuntu fails; let `deploy.sh` pull.
 
 ### 2026-12-12
 - Removed slide narration; fixed PPTX rendering (Keynote `ctrTitle` crash, template shapes, layout colour remaps, background size) in `pptx-sanitize.ts` after downloading the failing deck from production; fixed the viewer jumping back to slide 1; added certificate QR + public `/verify/:id`.
