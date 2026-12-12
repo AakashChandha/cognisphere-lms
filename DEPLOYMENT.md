@@ -156,7 +156,7 @@ sudo scripts/deploy.sh
 
 That is the whole deployment. There is deliberately only one command, so there is nothing to get wrong or do in the wrong order.
 
-It prints a running commentary with timestamps and takes **3 to 6 minutes** — longer the first time, because everything is built from scratch. Leave the window open until it finishes. It ends with something like:
+It prints a running commentary with timestamps and takes **1 to 2 minutes**. Leave the window open until it finishes. It ends with something like:
 
 ```text
 2026-10-17 18:42:10 Deployed. 94eea57 Wrap useSearchParams pages in Suspense
@@ -181,16 +181,15 @@ Then type `exit` to leave the server.
 
 ---
 
-## 5. What those 3 to 6 minutes are actually doing
+## 5. What those minutes are actually doing
 
 Useful to know, because the log tells you which stage you are in if it ever stalls:
 
 1. **Pulling latest code** — the server fetches the new version from GitHub. If someone edited files directly on the server, this step refuses to continue (by design: the server must match the repository).
-2. **Building backend image** — packages up the new rule-keeper.
-3. **Building frontend image** — packages up the new website. This is the slow part and the hungriest for memory, which is why the two builds are done one after the other, never together.
-4. **Starting stack** — the migrate helper updates the database shape first, then the backend starts, then the frontend, then they swap in behind the doorman. **This is the only moment users notice anything**: a few seconds where a page may need a refresh.
-5. **Cleaning up** — deletes old unused images so the disk does not slowly fill.
-6. **Waiting for health** — polls `/api/health` until the site answers, for up to 2.5 minutes. If it never answers, the script stops and tells you where to look.
+2. **Pulling images** — downloads the new rule-keeper and website, already built by GitHub (the "Build images" run on GitHub must be green first).
+3. **Starting stack** — the migrate helper updates the database shape first, then the backend starts, then the frontend, then they swap in behind the doorman. **This is the only moment users notice anything**: a few seconds where a page may need a refresh.
+4. **Cleaning up** — deletes old unused images so the disk does not slowly fill.
+5. **Waiting for health** — polls `/api/health` until the site answers, for up to 2.5 minutes. If it never answers, the script stops and tells you where to look.
 
 Two reassuring facts:
 
@@ -236,10 +235,10 @@ ssh lms
 cd /home/ubuntu/cognisphere-lms
 git log --oneline -5                 # pick the last known-good line; copy its short code
 git checkout <that code>
-sudo scripts/deploy.sh --no-pull     # rebuild what is now checked out, without fetching
+sudo IMAGE_TAG=$(git rev-parse HEAD) scripts/deploy.sh --no-pull   # run that version's images
 ```
 
-`--no-pull` is the important part: it tells the server to rebuild the older code you just selected instead of fetching the newest again.
+`--no-pull` keeps the older code you just selected, and `IMAGE_TAG` picks the images GitHub built for it instead of the newest.
 
 **One real limitation.** Database changes only move forward. If the bad release changed the *shape* of the database, going back to older code is not enough on its own — the database has to be restored as well: use the safety copy from Step 5 (`~/pre-deploy-*.sql.gz`, seconds old) in preference to last night's backup, which can be up to 24 hours stale (OPERATIONS.md, section 3). Say so to the developer rather than guessing.
 
@@ -280,7 +279,7 @@ curl -s https://learn.cognispheremc.com/api/health   # expects "status":"ok"
 docker compose ps                           # everything Up, backend (healthy)
 
 # Undo
-git log --oneline -5 && git checkout <sha> && sudo scripts/deploy.sh --no-pull
+git log --oneline -5 && git checkout <sha> && sudo IMAGE_TAG=$(git rev-parse HEAD) scripts/deploy.sh --no-pull
 ```
 
 One-line version, once the SSH shortcut exists — safety copy included, because skipping it is the one shortcut that can cost you data:

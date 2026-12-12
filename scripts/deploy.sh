@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
 # Deploy the current git branch to this machine. The only deploy command.
-#   sudo scripts/deploy.sh            # pull latest + rebuild + restart
-#   sudo scripts/deploy.sh --no-pull  # rebuild what is checked out (rollbacks)
+#   sudo scripts/deploy.sh                       # pull latest code + images, restart
+#   sudo IMAGE_TAG=<sha> scripts/deploy.sh --no-pull  # roll back to an older build
 #
-# Images are built one at a time: `next build` alone peaks at ~2 GB, and two
-# concurrent builds plus the running stack would exhaust a 4 GB instance.
+# Images are built by GitHub Actions on every push to main, never on this
+# server. Wait for the "Build images" run to go green before deploying.
 
 . "$(dirname "$0")/lib.sh"
 
@@ -13,17 +13,14 @@ if [ "${1:-}" != "--no-pull" ]; then
   git pull --ff-only
 fi
 
-log "Building backend image"
-docker compose build migrate backend
-log "Building frontend image"
-docker compose build frontend
+log "Pulling images (tag ${IMAGE_TAG:-latest})"
+docker compose pull migrate backend frontend
 
 log "Starting stack (migrations run first, then the API, then the site)"
 docker compose up -d --remove-orphans
 
-log "Removing old images and stale build cache"
-docker image prune -f >/dev/null
-docker builder prune -f --keep-storage 3GB >/dev/null
+log "Removing old images"
+docker image prune -af >/dev/null
 
 site="$(envval SITE_ADDRESS)"
 case "$site" in

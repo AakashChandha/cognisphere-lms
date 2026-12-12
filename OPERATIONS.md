@@ -17,8 +17,8 @@ cd /home/ubuntu/cognisphere-lms        # every command assumes this directory
 
 | Task | How | How often |
 |------|-----|-----------|
-| Deploy new code | Dump the database (section 3), then `sudo scripts/deploy.sh` | Whenever you merge to `main` |
-| Roll back a bad release | `git checkout <sha>` then `sudo scripts/deploy.sh --no-pull` | Rare |
+| Deploy new code | Wait for the GitHub "Build images" run to go green, dump the database (section 3), then `sudo scripts/deploy.sh` | Whenever you merge to `main` |
+| Roll back a bad release | `git checkout <sha>` then `sudo IMAGE_TAG=<full sha> scripts/deploy.sh --no-pull` | Rare |
 | Restore the database | `sudo scripts/restore-db.sh <dump>` | Rare; rehearsed once |
 | Restore uploaded files | `aws s3 sync` from the bucket into the volume | Rare |
 | Rebuild the whole machine | Restore the latest Lightsail snapshot, move the static IP | Disaster only |
@@ -40,7 +40,7 @@ cd /home/ubuntu/cognisphere-lms
 sudo scripts/deploy.sh
 ```
 
-What it does: `git pull`, builds the backend image then the frontend image (one at a time, to stay inside 4 GB), runs database migrations, restarts containers, prunes old images, and waits until `/api/health` answers. Expect 3 to 6 minutes, of which the site is unavailable for a few seconds while containers swap.
+What it does: `git pull`, pulls the images GitHub Actions built for `main` (`.github/workflows/build-images.yml`; nothing is built on the server), runs database migrations, restarts containers, prunes old images, and waits until `/api/health` answers. Expect 1 to 2 minutes, of which the site is unavailable for a few seconds while containers swap. Deploy only after the "Build images" run for your commit is green, or you get the previous build.
 
 If it fails, the script prints `docker compose ps`. Look at:
 
@@ -48,7 +48,7 @@ If it fails, the script prints `docker compose ps`. Look at:
 docker compose logs --tail=100 migrate backend
 ```
 
-The previous images are still on disk, so a failed build leaves the old version running.
+A failed pull leaves the old version running.
 
 ## 2. Roll back a bad release
 
@@ -56,7 +56,7 @@ The previous images are still on disk, so a failed build leaves the old version 
 cd /home/ubuntu/cognisphere-lms
 git log --oneline -5             # find the last good commit
 git checkout <sha>
-sudo scripts/deploy.sh --no-pull
+sudo IMAGE_TAG=$(git rev-parse HEAD) scripts/deploy.sh --no-pull
 ```
 
 **Migrations only roll forward.** If the bad release added a migration that changed data, a code rollback is not enough: restore last night's dump (section 3) and then redeploy the good commit. When you are back on `main`, run `git checkout main` before the next normal deploy.
