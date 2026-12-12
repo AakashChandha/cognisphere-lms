@@ -12,6 +12,8 @@
 if [ "${1:-}" != "--no-pull" ]; then
   log "Pulling latest code"
   git pull --ff-only
+  # The shell has already read the old copy of this script; run the new one.
+  exec "$0" --no-pull
 fi
 
 dump="/var/backups/lms/db-$(date +%Y%m%d-%H%M)-pre-deploy.dump"
